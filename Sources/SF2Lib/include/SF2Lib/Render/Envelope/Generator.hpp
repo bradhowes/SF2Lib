@@ -208,7 +208,7 @@ protected:
 
    @returns the new envelope value.
    */
-  Float getNextValue() noexcept {
+  [[gnu::always_inline]] Float getNextValue() noexcept {
     if (!checkForNextStage()) return 0_F;
     if (convexAttack_ && stageIndex_ == StageIndex::attack) {
       // The stage ramps the attack *progress* linearly; the envelope value follows the convex curve. Because `value_`
@@ -327,7 +327,7 @@ private:
 
    @returns true if the envelope is still active
    */
-  bool checkForNextStage() noexcept {
+  [[gnu::always_inline]] bool checkForNextStage() noexcept {
     while (counter_ == 0) {
       switch (stageIndex_) {
         case StageIndex::delay:     enterStage(StageIndex::attack); continue;

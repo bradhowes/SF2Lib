@@ -50,7 +50,7 @@ public:
    @param increment the increment to apply to the internal index
    @param canLoop true if looping is allowed
    */
-  void increment(Float increment, bool canLoop) noexcept {
+  [[gnu::always_inline]] void increment(Float increment, bool canLoop) noexcept {
     if (finished()) return;
 
     auto wholeIncrement{size_t(increment)};

@@ -35,7 +35,7 @@ public:
 
    @returns next waveform value to use
    */
-  Value getNextValue() noexcept { return {LFO::getNextValue()}; }
+  [[gnu::always_inline]] Value getNextValue() noexcept { return {LFO::getNextValue()}; }
 
   /**
    Obtain the current value of the oscillator.

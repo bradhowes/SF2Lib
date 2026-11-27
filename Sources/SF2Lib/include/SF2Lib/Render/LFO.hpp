@@ -55,7 +55,7 @@ protected:
   /**
    Advance the current value of the LFO to the next value. NOTE: this is automatically done by `getNextValue` method.
    */
-  void increment() noexcept {
+  [[gnu::always_inline]] void increment() noexcept {
     if (delaySampleCount_ > 0) {
       --delaySampleCount_;
       return;
@@ -77,7 +77,7 @@ protected:
 
    @returns next waveform value to use
    */
-  Float getNextValue() noexcept {
+  [[gnu::always_inline]] Float getNextValue() noexcept {
     auto counter = counter_;
     increment();
     return counter;

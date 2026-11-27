@@ -65,7 +65,7 @@ public:
    @param canLoop true if the generator is permitted to loop for more samples
    @returns new sample value
    */
-  Float generate(Float increment, bool canLoop) noexcept
+  [[gnu::always_inline]] Float generate(Float increment, bool canLoop) noexcept
   {
     if (index_.finished()) { return 0_F; }
     // Only loop if the sample bounds define a usable loop. Otherwise `before()` could wrap to `endLoopPos - 1` when the
@@ -96,6 +96,7 @@ private:
    @param hasLooped true if playback has already wrapped around the loop
    @returns interpolated sample result
    */
+  [[gnu::always_inline]]
   Float cubic4thOrderInterpolate(size_t whole, Float partial, bool canLoop, bool hasLooped) const noexcept {
     auto s0 = before(whole, canLoop, hasLooped);
     auto s1 = sample(whole, canLoop); ++whole;

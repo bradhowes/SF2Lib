@@ -860,3 +860,14 @@ The unit coverage of individual classes is good: Bounds, envelopes, LFO, modulat
   - 10 tests in `EngineTests`, including all 80 values of the two panning tests;
   - 13 in `VoiceTests`. `testVoiceRepeatedRenderGeneratesSameOutputChimes` checks one value per position across repetitions; all repetitions dumped the same values, and its two non-zero cases were updated.
 - New `InitialAttenuationTests/testFractionalAttenuationIsNotRounded` (end to end, filter bypassed): the output at CC 7 = 100 against CC 7 = 127 must be scaled by exactly `10^(-difference/200)`, where the difference is the fractional change in the voice's `initialAttenuation` (checked to be at least 0.1 cB from a whole number). With the rounding conversion put back, 2,175 frames fail.
+
+**Follow-up (2026-11-27): forced inlining on the per-sample render path. `make test-macOS`: 433 tests, 0 failures.**
+- Checked the open question from the SIMD entry about inlining in Release builds. `isConstant`, `startLoopPos` and `std::trunc` are inlined; the profile showed them as separate frames because Time Profiler reconstructs inlined frames from debug info. But SwiftPM's Release build compiles the C++ with `-Os` (also Xcode's usual Release setting for package targets). That left these per-sample functions as real calls inside `Voice::renderBlock`:
+  - `Sample::Index::increment`;
+  - `Sample::Generator::generate` and `cubic4thOrderInterpolate`;
+  - `LFO::increment` and `LFO::getNextValue`;
+  - `ModLFO::getNextValue` and `VibLFO::getNextValue`;
+  - `Envelope::Generator::getNextValue` and `checkForNextStage`.
+- They are now marked `[[gnu::always_inline]]`. That works whatever optimisation level the app using the package picks, which a package cannot set (and `unsafeFlags` are blocked by the pre-commit hook). Only the per-block functions (`renderBlock`, `fillBlock`) remain out of line. `SF2Lib.o` is about the same size (398 KB).
+- No output change: all hard-coded sample tests pass unchanged. Clang's `-ffp-contract=on` fuses only within a source expression, so inlining cannot change rounding.
+- Release `RenderPerformanceTests`, measured in one session: held notes 32.0 ms before, 26.4 ms after (about 18%); long attack 35.4 ms before, 29.6 ms after (about 16%). These session numbers run 1-2 ms above earlier entries; compare within an entry, not across entries.
