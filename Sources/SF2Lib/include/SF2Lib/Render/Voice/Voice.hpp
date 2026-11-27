@@ -278,7 +278,8 @@ private:
     controls.pitch = pitch_.controls();
     controls.constantIncrement = controls.pitch.isConstant() ? Sample::Pitch::constantPhaseIncrement(controls.pitch)
                                                              : 0_F;
-    controls.attenuation = DSP::centibelsToAttenuation(state_.modulated(Index::initialAttenuation));
+    // Modulators (e.g. velocity and CC 7 by default) make this fractional, so interpolate rather than round.
+    controls.attenuation = DSP::centibelsToAttenuationInterpolated(state_.modulated(Index::initialAttenuation));
     controls.modLFOToVolume = -state_.modulatedInRange(Index::modulatorLFOToVolume);
     controls.filterCutoff = state_.modulated(Index::initialFilterCutoff);
     controls.modLFOToFilterCutoff = state_.modulatedInRange(Index::modulatorLFOToFilterCutoff);
@@ -343,10 +344,11 @@ private:
     //
     // We instead always treat the envelope value as a normalized dB attenuation (see
     // `Envelope::volumeEnvelopeToCentibels`), convert it to cB, and then combine it with the modLFO value into an
-    // attenuation that is applied to the sample.
+    // attenuation that is applied to the sample. The conversion interpolates between whole centibels, so the decay and
+    // release are smooth instead of a staircase of 1 cB (0.1 dB) steps.
     //
     // The attack is the exception: SF2.01 8.1.2 #34 asks for an attack that is linear in amplitude, and the envelope
-    // supplies that amplitude fraction directly, so it scales the gain as is (no `log10`, no rounding to whole cB).
+    // supplies that amplitude fraction directly, so it scales the gain as is (no `log10`).
     //
     // With no mod LFO to volume, `modLFOValCB` is +/-0 and adding it to the (non-negative) `volEnvCB` changes nothing,
     // so the gain is a function of the volume envelope value alone and can be reused while that value is unchanged.
@@ -354,13 +356,13 @@ private:
     Float gain;
     if (envelopes.volStage == Envelope::StageIndex::attack) {
       auto modLFOValCB{modLFO.val * controls.modLFOToVolume};
-      gain = controls.attenuation * DSP::centibelsToAttenuation(modLFOValCB) * envelopes.volEnv;
+      gain = controls.attenuation * DSP::centibelsToAttenuationInterpolated(modLFOValCB) * envelopes.volEnv;
     } else if (controls.modLFOToVolume == 0_F && gainCache.valid && gainCache.volEnv == envelopes.volEnv) {
       gain = gainCache.gain;
     } else {
       auto volEnvCB{Envelope::volumeEnvelopeToCentibels(envelopes.volEnv)};
       auto modLFOValCB{modLFO.val * controls.modLFOToVolume};
-      gain = controls.attenuation * DSP::centibelsToAttenuation(modLFOValCB + volEnvCB);
+      gain = controls.attenuation * DSP::centibelsToAttenuationInterpolated(modLFOValCB + volEnvCB);
       if (controls.modLFOToVolume == 0_F) gainCache = {true, envelopes.volEnv, gain};
     }
 

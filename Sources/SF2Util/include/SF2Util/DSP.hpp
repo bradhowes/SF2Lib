@@ -75,12 +75,17 @@ static constexpr Float centibelsToAttenuation(Float value) noexcept {
 }
 
 /**
- Convert a floating-point centibels value into an attenuation.
+ Convert a floating-point centibels value into an attenuation, interpolating linearly between the whole-centibel
+ entries of the lookup table instead of rounding to the nearest one (a step of about 0.1 dB, or 1.15% in amplitude).
+ Like `centibelsToAttenuation`, values at or below 0 give 1 and values at or above `MaximumAttenuationCentiBels` give 0.
 
  @param value value in centibels to convert
  @returns attenuation value
  */
 static constexpr Float centibelsToAttenuationInterpolated(Float value) noexcept {
+  // `int` truncates toward zero, so without this a value in (-1, 0) would extrapolate above 1.
+  if (value <= 0_F) return 1_F;
+  if (value >= MaximumAttenuationCentiBels) return 0_F;
   auto index = int(value);
   auto partial = value - index;
   return Float(DSPHeaders::DSP::Interpolation::linear(partial,

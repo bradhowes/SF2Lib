@@ -229,6 +229,23 @@ using namespace SF2::DSP;
   XCTAssertEqualWithAccuracy(1e-05, centibelsToAttenuationInterpolated(1000.0), self.epsilon);
   XCTAssertEqualWithAccuracy(0.0, centibelsToAttenuationInterpolated(1440.0), self.epsilon);
   XCTAssertEqualWithAccuracy(0.0, centibelsToAttenuationInterpolated(1441.0), self.epsilon);
+
+  // Between 0 and -1 the value used to extrapolate above 1.
+  XCTAssertEqual(centibelsToAttenuationInterpolated(-0.5), 1.0);
+  XCTAssertEqual(centibelsToAttenuationInterpolated(-0.001), 1.0);
+
+  // Continuous and monotonic, and within 2e-5 (relative) of the exact 10^(-cB/200) between table entries.
+  Float last = 1_F;
+  for (int step = 1; step <= 14'400; ++step) {
+    Float centibels = Float(step) / 10_F;
+    auto value = centibelsToAttenuationInterpolated(centibels);
+    XCTAssertLessThanOrEqual(value, last, @"%f", centibels);
+    last = value;
+    if (centibels < 1'000_F) {
+      auto exact = std::pow(10.0, -double(centibels) / 200.0);
+      XCTAssertEqualWithAccuracy(double(value), exact, 2.0e-5 * exact, @"%f", centibels);
+    }
+  }
 }
 
 - (void)testTenthPercentage {

@@ -843,3 +843,20 @@ The unit coverage of individual classes is good: Bounds, envelopes, LFO, modulat
   - `LiveGeneratorRangeTests/testLiveLFODelayMatchesTheSameValueInTheFile` and `testLiveHoldMatchesTheSameValueInTheFile` (end to end): live equals file, and both differ from the default 1 ms.
   - `testLiveValueRanges` is updated for the new bounds and checks that decay and release keep -12000.
 - No hard-coded sample values changed, since no existing test file uses a -32768 hold.
+
+**Follow-up (2026-11-27): interpolated centibel-to-gain conversion for the volume envelope. Audio change. `make test-macOS`: 432 tests, 0 failures.**
+- `Voice::renderSample` used `DSP::centibelsToAttenuation`, which rounds to the nearest whole centibel. So the decay and release (and the mod LFO's effect on volume) moved in steps of 1 cB (0.1 dB, 1.15% in amplitude): with a 1 s release the gain held for 50 samples and then dropped. The voice gain now uses `DSP::centibelsToAttenuationInterpolated`, which interpolates linearly between the table entries (within 2e-5 of the exact `10^(-cB/200)`).
+- `centibelsToAttenuationInterpolated` now clamps like `centibelsToAttenuation`: 1 at or below 0 cB, 0 at or above 1440. `int()` truncates toward zero, so a value between -1 and 0 (the mod LFO can make the sum negative) used to extrapolate above 1. Non-negative inputs give the same results as before, so the low-pass filter's DC-gain use of it is unchanged.
+- `initialAttenuation` (`SliceControls::attenuation`) still rounded to whole centibels at this point; see the next entry.
+- Hard-coded sample values regenerated from each test's `dumpSamples` output, every assertion in each test, run one test at a time: 56 in `EngineTests` (7 tests) and 77 in `VoiceTests` (11 tests). Median change 0.2%, largest 1.7% (chords and pedal tests, where several voices partly cancel).
+- New tests:
+  - `VolumeAttackTests/testReleaseIsSmooth` (end to end, filter bypassed): during a 1 s release, the gain against a held note must fall by exactly 10^(-0.02/200) every sample, to 1e-5. With the rounding conversion put back, 3,152 frames fail.
+  - `DSPTests/testCentibelsToAttenuattionInterpolated`: no value above 1 between -1 and 0 cB, monotonic, and within 2e-5 of the exact value up to 1000 cB.
+- Release `RenderPerformanceTests`: 30.7 ms (held notes) and 33.7 ms (long attack), unchanged within noise. `GainCache` still covers the constant stages.
+
+**Follow-up (2026-11-27): interpolated per-slice initialAttenuation gain. Audio change. `make test-macOS`: 433 tests, 0 failures.**
+- `SliceControls::attenuation` now uses `centibelsToAttenuationInterpolated` as well. The default velocity and CC 7 modulators (concave curves) make `initialAttenuation` fractional, so rounding it to whole centibels was off by up to 0.58%. That error applied to every note.
+- Hard-coded sample values regenerated from each test's `dumpSamples` output, run one test at a time. That came to 23 tests and 222 values (median change 0.50%, largest 0.58%):
+  - 10 tests in `EngineTests`, including all 80 values of the two panning tests;
+  - 13 in `VoiceTests`. `testVoiceRepeatedRenderGeneratesSameOutputChimes` checks one value per position across repetitions; all repetitions dumped the same values, and its two non-zero cases were updated.
+- New `InitialAttenuationTests/testFractionalAttenuationIsNotRounded` (end to end, filter bypassed): the output at CC 7 = 100 against CC 7 = 127 must be scaled by exactly `10^(-difference/200)`, where the difference is the fractional change in the voice's `initialAttenuation` (checked to be at least 0.1 cB from a whole number). With the rounding conversion put back, 2,175 frames fail.

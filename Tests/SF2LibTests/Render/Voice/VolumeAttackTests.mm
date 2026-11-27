@@ -46,6 +46,39 @@ static std::vector<AUValue> render(int16_t attackTimecents)
   return std::vector<AUValue>(data, data + renderFrames);
 }
 
+/**
+ Play one note with no delay, an instant attack, a 1 s release and the filter bypassed, releasing it after
+ `releaseFrame` frames (or never, if 0).
+
+ @returns the left channel
+ */
+static std::vector<AUValue> renderRelease(AUAudioFrameCount releaseFrame)
+{
+  constexpr uint16_t genInitialFilterCutoff = 8;
+  constexpr uint16_t genDelayVolEnv = 33;
+  constexpr uint16_t genAttackVolEnv = 34;
+  constexpr uint16_t genReleaseVolEnv = 38;
+  auto builder = SF2Builder::minimal();
+  auto none = uint16_t(int16_t(-32'768));
+  builder.igen = {{genInitialFilterCutoff, 13'600}, {genDelayVolEnv, none}, {genAttackVolEnv, none},
+    {genReleaseVolEnv, 0}, {SF2Builder::genSampleModes, 1}, {SF2Builder::genSampleID, 0}, {0, 0}};
+  builder.ibag = {{0, 0}, {6, 0}};
+  auto path = std::string(NSTemporaryDirectory().UTF8String) + "SF2LibVolumeRelease.sf2";
+  builder.writeTo(path);
+
+  auto harness{TestEngineHarness{48000.0}};
+  harness.load(path, 0);
+  auto mixer{harness.createMixer(double(renderFrames) / 48000.0)};
+  harness.sendNoteOn(69, 127);
+  if (releaseFrame > 0) {
+    harness.renderForCount(mixer, releaseFrame);
+    harness.sendNoteOff(69);
+  }
+  harness.renderToEnd(mixer);
+  const AUValue* data = harness.dryBuffer().floatChannelData[0];
+  return std::vector<AUValue>(data, data + renderFrames);
+}
+
 @interface VolumeAttackTests : XCTestCase
 @end
 
@@ -70,6 +103,27 @@ static std::vector<AUValue> render(int16_t attackTimecents)
   }
   // Guard against a vacuous test: the reference is sounding.
   XCTAssertGreaterThan(largest, 0.1);
+}
+
+- (void)testReleaseIsSmooth {
+  // A 1 s release (releaseVolEnv 0) lowers the level by 960 cB / 48000 = 0.02 cB per sample, so the gain falls by the
+  // same factor, 10^(-0.02 / 200), every sample. Rounding to whole centibels made it a staircase instead: the gain held
+  // for 50 samples and then dropped by 1.15%. Compare against the same note held down to get the gain alone.
+  constexpr AUAudioFrameCount releaseFrame = 1'000;
+  auto released = renderRelease(releaseFrame);
+  auto held = renderRelease(0);
+  double perSample = std::pow(10.0, -0.02 / 200.0);
+  size_t checked = 0;
+  for (size_t index = releaseFrame + 2; index + 1 < renderFrames; ++index) {
+    if (std::abs(held[index]) < 0.05 || std::abs(held[index + 1]) < 0.05) continue;
+    double gain = double(released[index]) / double(held[index]);
+    double next = double(released[index + 1]) / double(held[index + 1]);
+    XCTAssertEqualWithAccuracy(next / gain, perSample, 1.0e-5, @"frame %zu", index);
+    ++checked;
+  }
+  XCTAssertGreaterThan(checked, size_t(2'000));
+  // Before the release the two are the same.
+  XCTAssertTrue(std::equal(released.begin(), released.begin() + releaseFrame, held.begin()));
 }
 
 @end
