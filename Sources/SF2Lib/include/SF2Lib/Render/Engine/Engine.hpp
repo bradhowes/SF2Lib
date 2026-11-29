@@ -171,6 +171,16 @@ public:
       if (presetChangesPending() == 0) {
         renderInto(Mixer(outs, busBuffers(1), busBuffers(2)), frameCount);
       }
+    } else {
+      // Effects sends are generated alongside bus 0 and retained in owned buffers.
+      auto cached = busBuffers(size_t(outputBusNumber));
+      for (size_t channel = 0; channel < outs.size(); ++channel) {
+        auto source = cached.channel(channel, frameCount);
+        auto destination = outs.channel(channel, frameCount);
+        if (!source.empty() && !destination.empty() && source.data() != destination.data()) {
+          std::copy(source.begin(), source.end(), destination.begin());
+        }
+      }
     }
   }
 

@@ -53,6 +53,42 @@ struct SF2EngineTestAccess {
   block = nil;
 }
 
+- (void)testAuxiliaryOutputUsesOwnedStorage {
+  auto format = [[AVAudioFormat alloc] initStandardFormatWithSampleRate:48000.0 channels:2];
+  const AUAudioFrameCount frames = 512;
+  XCTAssertTrue(self.engine->setRenderingFormat(3, format, frames));
+  auto timestamp = AudioTimeStamp();
+
+  AVAudioPCMBuffer* previousOutput = [[AVAudioPCMBuffer alloc] initWithPCMFormat:format frameCapacity:frames];
+  auto previousList = previousOutput.mutableAudioBufferList;
+  for (UInt32 channel = 0; channel < previousList->mNumberBuffers; ++channel) {
+    std::fill_n(static_cast<AUValue*>(previousList->mBuffers[channel].mData), frames, 7.0f);
+  }
+  XCTAssertEqual(self.engine->processAndRender(&timestamp, frames, 2, previousList, nullptr, nullptr), noErr);
+
+  // The host may reuse or release the previous output as soon as its render call returns.
+  for (UInt32 channel = 0; channel < previousList->mNumberBuffers; ++channel) {
+    std::fill_n(static_cast<AUValue*>(previousList->mBuffers[channel].mData), frames, 7.0f);
+  }
+  AVAudioPCMBuffer* mainOutput = [[AVAudioPCMBuffer alloc] initWithPCMFormat:format frameCapacity:frames];
+  XCTAssertEqual(self.engine->processAndRender(&timestamp, frames, 0, mainOutput.mutableAudioBufferList, nullptr, nullptr), noErr);
+  for (UInt32 channel = 0; channel < previousList->mNumberBuffers; ++channel) {
+    auto samples = static_cast<AUValue*>(previousList->mBuffers[channel].mData);
+    XCTAssertEqual(std::count(samples, samples + frames, 7.0f), frames);
+  }
+
+  AVAudioPCMBuffer* sendOutput = [[AVAudioPCMBuffer alloc] initWithPCMFormat:format frameCapacity:frames];
+  auto sendList = sendOutput.mutableAudioBufferList;
+  for (UInt32 channel = 0; channel < sendList->mNumberBuffers; ++channel) {
+    std::fill_n(static_cast<AUValue*>(sendList->mBuffers[channel].mData), frames, 9.0f);
+  }
+  XCTAssertEqual(self.engine->processAndRender(&timestamp, frames, 2, sendList, nullptr, nullptr), noErr);
+  for (UInt32 channel = 0; channel < sendList->mNumberBuffers; ++channel) {
+    auto samples = static_cast<AUValue*>(sendList->mBuffers[channel].mData);
+    XCTAssertEqual(std::count(samples, samples + frames, 0.0f), frames);
+  }
+}
+
 - (void)testSetRenderingFormat {
   auto audioFormat = [[AVAudioFormat alloc] initStandardFormatWithSampleRate:48000.0 channels:2];
   XCTAssertTrue(self.engine->setRenderingFormat(3, audioFormat, 512));
