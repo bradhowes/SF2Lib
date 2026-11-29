@@ -1,0 +1,17 @@
+#!/usr/bin/env python3
+#
+# Crude check that Package.swift does not enable something in Package.swift' file because doing so can break consumers
+# of this package by preventing release builds. A more sound approach would be to write the check in Swift.
+
+import sys
+import re
+
+
+for each in sys.argv:
+  if each == "Package.swift":
+    pat = re.compile("^let *(useUnsafeFlags|makeOptimized|useLocalDSPHeaders) *= true")
+    with open(each) as fd:
+      for line in fd.readlines():
+        if pat.match(line):
+          print("** FOUND:", line)
+          sys.exit(1)

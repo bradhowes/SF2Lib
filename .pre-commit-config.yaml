@@ -10,11 +10,7 @@ repos:
   - id: check-added-large-files
 - repo: local
   hooks:
-  - id: unsafe-flags-check
-    name: Check for unsafeFlags being used
-    entry: ./pre-commit-hooks/unsafe_flags_check
-    language: unsupported
-  - id: use-local-dspheaders-check
-    name: Check for useLocalDSPHeaders being used # let useLocalDSPHeaders = false
-    entry: ./pre-commit-hooks/local_dspheaders_check
+  - id: validate_package_swift
+    name: Check for invalid flags being used
+    entry: ./pre-commit-hooks/validate_package_swift
     language: unsupported
