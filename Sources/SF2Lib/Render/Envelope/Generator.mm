@@ -26,7 +26,7 @@ const Generator::StateNameArray Generator::stageNames_ = {
  */
 constexpr Float midiKeyEnvelopeScaling(const Generator::State& state, Generator::Index gen) noexcept {
   auto value = state.modulatedInRange(gen);  // +/-1200 (SF2.01 8.1.2 #31, 32, 39, 40; 10.5)
-  auto scaling = 60 - state.key();
+  auto scaling = Float(60 - state.key());
   return value * scaling;
 }
 
@@ -76,12 +76,12 @@ constexpr Float midiKeyModulatorEnvelopeDecayAdjustment(const Generator::State& 
   return midiKeyEnvelopeScaling(state, Generator::Index::midiKeyToModulatorEnvelopeDecay);
 }
 
-Generator::Generator(const char* logTag) noexcept : log_{Log::create(logTag)}, noteAbortReleaseDurationInSamples_{0} {}
+Generator::Generator(const char* logTag) noexcept : noteAbortReleaseDurationInSamples_{0}, log_{Log::create(logTag)} {}
 
 Generator::Generator(Float sampleRate, const char* logTag, Float delay, Float attack, Float hold, Float decay, int sustain,
                      Float release) noexcept : log_{Log::create(logTag)}
 {
-  sustainLevel_ = 1_F - sustain / 1'000_F;
+  sustainLevel_ = Float(1.0) - Float(sustain) / Float(1'000.0);
   noteAbortReleaseDurationInSamples_ = int(round(sampleRate * noteAbortReleaseDuration));
   stages_[StageIndex::delay].setDelay(int(round(sampleRate * delay)));
   stages_[StageIndex::attack].setAttack(int(round(sampleRate * attack)));
@@ -193,7 +193,7 @@ Generator::configureModulationEnvelope(const State& state) noexcept
    Our stages always work in normalized values, so convert percentage to a sustain level.
    */
   auto sustainCents = state.modulated(Index::sustainModulatorEnvelope);
-  sustainLevel_ = 1_F - DSP::tenthPercentageToNormalized(sustainCents);
+  sustainLevel_ = Float(1.0) - DSP::tenthPercentageToNormalized(sustainCents);
 
   auto delayTimecents = state.modulated(Index::delayModulatorEnvelope);
   stages_[StageIndex::delay].setDelay(durationInSamples(delayTimecentsToSeconds(delayTimecents)));

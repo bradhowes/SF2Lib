@@ -148,8 +148,8 @@ Preset::loadSamples(const IO::File &file) noexcept {
       auto sampleHeader = instrumentZone.sampleHeader();
       if (sampleHeader == nullptr) continue;
       auto start = sampleHeader->startIndex();
-      auto run = std::prev(std::upper_bound(runs.begin(), runs.end(), start, [](size_t value, const Run& run) {
-        return value < run.fileStart;
+      auto run = std::prev(std::upper_bound(runs.begin(), runs.end(), start, [](size_t value, const Run& aRun) {
+        return value < aRun.fileStart;
       }));
       auto firstIndex = run->bufferStart + (start - run->fileStart);
       instrumentZone.setSamples(std::make_shared<Zone::SampleSpan>(samples_, firstIndex, *sampleHeader));

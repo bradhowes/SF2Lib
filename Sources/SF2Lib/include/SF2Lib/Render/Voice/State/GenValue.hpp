@@ -21,26 +21,26 @@ struct GenValue {
 
    @param value the value to store
    */
-  void setValue(int value) noexcept { value_ = value; cached_ = value; }
+  void setValue(int value) noexcept { value_ = value; cached_ = Float(value); }
 
   /**
    Set the generator value from a live MIDI controller or AUParameterTree change.
    */
-  void setLiveValue(int value) noexcept { value_ = value; cached_ = value + adjustment_ + mods_; }
+  void setLiveValue(int value) noexcept { value_ = value; cached_ = Float(value + adjustment_) + mods_; }
 
   /**
    Set the generator's adjustment. This should only come from a preset zone.
 
    @param adjustment the value to store
    */
-  void setAdjustment(int adjustment) noexcept { adjustment_ = adjustment; cached_ = value_ + adjustment_; }
+  void setAdjustment(int adjustment) noexcept { adjustment_ = adjustment; cached_ = Float(value_ + adjustment_); }
 
   /**
    Set the total mod value
 
    @param value the value to assign
    */
-  void setMods(Float value) noexcept { mods_ = value; cached_ = value_ + adjustment_ + mods_; }
+  void setMods(Float value) noexcept { mods_ = value; cached_ = Float(value_ + adjustment_) + mods_; }
 
   /**
    Add a value from a modulator

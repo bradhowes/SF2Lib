@@ -13,14 +13,14 @@ Float
 Definition::convertedValueOf(const Amount& amount) const noexcept
 {
   switch (valueKind_) {
-    case ValueKind::coarseOffset: return valueOf(amount) * 32768;
-    case ValueKind::signedCents: return valueOf(amount) / 1200_F;
+    case ValueKind::coarseOffset: return Float(valueOf(amount) * 32768_F);
+    case ValueKind::signedCents: return Float(valueOf(amount) / 1200_F);
     case ValueKind::signedCentsBel:
     case ValueKind::unsignedPercent:
-    case ValueKind::signedPercent: return valueOf(amount) / 10_F;
-    case ValueKind::signedFrequencyCents: return DSP::centsToFrequency(valueOf(amount));
-    case ValueKind::signedTimeCents: return DSP::centsToSeconds(valueOf(amount));
-    default: return valueOf(amount);
+    case ValueKind::signedPercent: return Float(valueOf(amount) / 10_F);
+    case ValueKind::signedFrequencyCents: return DSP::centsToFrequency(Float(valueOf(amount)));
+    case ValueKind::signedTimeCents: return DSP::centsToSeconds(Float(valueOf(amount)));
+    default: return Float(valueOf(amount));
   }
 }
 

@@ -25,7 +25,7 @@ using namespace SF2::Render::Engine;
   [super setUp];
 }
 
-// Render 1 second of audio at 48000.0 sample rate using all voices of an engine and interpolating using 4th-order cubic.
+// Render 1 second of audio at 48,000.0 sample rate using all voices of an engine and interpolating using 4th-order cubic.
 // Uses both effects buffers to account for mixing effort when they are active.
 //
 // During development (debug) builds, this takes over 2s, but under -O3, it drops to 0.37s to render 128 voices at a time.

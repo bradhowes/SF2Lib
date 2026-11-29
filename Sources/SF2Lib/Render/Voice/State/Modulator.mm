@@ -63,7 +63,6 @@ Modulator::makeValueProvider(const EntityMod::Source& source) noexcept
     case GI::channelPressure: return ValueProvider{&ValueProvider::channelPressure};
     case GI::pitchWheel: return ValueProvider{&ValueProvider::pitchWheelValue};
     case GI::pitchWheelSensitivity: return ValueProvider{&ValueProvider::pitchWheelSensitivity};
-    default: return ValueProvider{}; // Not reached: `State::isUsable` rejects reserved sources
   }
 }
 
@@ -86,5 +85,5 @@ Modulator::value(const State& state, const MIDI::ChannelState& channelState) con
   // Obtain transformed secondary value.
   Float transformedSecondary = secondaryValue_.isActive() ? secondaryTransform_(secondaryValue_(state, channelState)) : 1_F;
   // SF2.01 9.5.1: "destination value += Transform(Amount * Map(primary source input) * Map(secondary source input))"
-  return configuration_.transformer().transform(transformedPrimary * transformedSecondary * amount_);
+  return configuration_.transformer().transform(transformedPrimary * transformedSecondary * Float(amount_));
 }

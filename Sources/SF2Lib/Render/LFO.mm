@@ -9,5 +9,5 @@ void
 LFO::configure(Float sampleRate, Float frequency, Float delay)
 {
   delaySampleCount_ = static_cast<size_t>(sampleRate * delay);
-  increment_ = frequency / sampleRate * 4_F;
+  increment_ = frequency / sampleRate * Float(4.0);
 }

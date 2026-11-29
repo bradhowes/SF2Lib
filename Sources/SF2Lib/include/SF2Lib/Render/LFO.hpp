@@ -62,13 +62,13 @@ protected:
     }
 
     counter_ += increment_;
-    if (counter_ >= 1_F) {
+    if (counter_ >= Float(1.0)) {
       increment_ = -increment_;
-      counter_ = 2_F - counter_;
+      counter_ = Float(2.0) - counter_;
     }
     else if (counter_ <= -1_F) {
       increment_ = -increment_;
-      counter_ = -2_F - counter_;
+      counter_ = Float(-2.0) - counter_;
     }
   }
 

@@ -21,15 +21,15 @@ static constexpr int MaximumAbsoluteCents = 13'508;
 static constexpr int CentsPerOctave = 1'200;
 
 /// Attenuated samples at or below this value should be inaudible at 100 dB dynamic range.
-static constexpr Float NoiseFloor = 0.00001_F;
-static constexpr Float NoiseFloorCentiBels = 960_F;
+static constexpr Float NoiseFloor = Float(0.00001_F);
+static constexpr Float NoiseFloorCentiBels = Float(960_F);
 
 /// Maximum attenuation defined by SF2 spec.
-static constexpr Float MaximumAttenuationCentiBels = 1'440_F;
+static constexpr Float MaximumAttenuationCentiBels = Float(1'440_F);
 
 /// Lowest note frequency that we can generate. This corresponds to C-1 in MIDI nomenclature
 /// (440 * pow(2.0, (N - 69) / 12))
-static constexpr Float LowestNoteFrequency = 8.17579891564370697665253828745335_F;
+static constexpr Float LowestNoteFrequency = Float(8.17579891564370697665253828745335_F);
 
 constexpr Float clamp(Float value, Float lowerBounds, Float upperBounds) noexcept {
   return std::clamp(value, lowerBounds, upperBounds);
@@ -47,7 +47,7 @@ private:
   static constexpr size_t TableSize = size_t(MaximumAttenuationCentiBels + 1);
   static constexpr Float generator(size_t index) {
     // Equivalent to pow(10.0, Float(index) / -200.0)
-    return DSPHeaders::ConstMath::exp(Float(index) / -200_F * DSPHeaders::ConstMath::Constants<Float>::ln10);
+    return DSPHeaders::ConstMath::exp(Float(index) / Float(-200.0) * DSPHeaders::ConstMath::Constants<Float>::ln10);
   }
 
   inline static const auto lookup_ = DSPHeaders::ConstMath::make_array<Float, TableSize>(generator);
@@ -87,10 +87,10 @@ static constexpr Float centibelsToAttenuationInterpolated(Float value) noexcept 
   if (value <= 0_F) return 1_F;
   if (value >= MaximumAttenuationCentiBels) return 0_F;
   auto index = int(value);
-  auto partial = value - index;
+  auto partial = value - Float(index);
   return Float(DSPHeaders::DSP::Interpolation::linear(partial,
-                                                      centibelsToAttenuation(index),
-                                                      centibelsToAttenuation(index + 1)));
+                                                      centibelsToAttenuation(Float(index)),
+                                                      centibelsToAttenuation(Float(index + 1))));
 }
 
 /**
@@ -106,7 +106,7 @@ private:
   static constexpr size_t TableSize = size_t(CentsPerOctave);
   static constexpr Float generator(size_t index) {
     // 6.875 x 2^(index / 1200) ==> 6.875 x e^(index / 1200 * ln(2))
-    return 6.875_F * DSPHeaders::ConstMath::exp(Float(index) / Float(CentsPerOctave) *
+    return Float(6.875) * DSPHeaders::ConstMath::exp(Float(index) / Float(CentsPerOctave) *
                                                 DSPHeaders::ConstMath::Constants<Float>::ln2);
   }
 
@@ -280,7 +280,7 @@ inline static Float centsToFrequency(Float value) noexcept {
   auto partial = cents % 1'200;
   // Limit of 13508 means that `whole` will not be larger than 11, so this should be safe on all machines that we will
   // run on.
-  return (1u << whole) * centsPartialLookup(partial);
+  return Float(1u << whole) * centsPartialLookup(partial);
 }
 
 } // SF2::DSP namespaces

@@ -199,7 +199,7 @@ Re-evaluated on 2026-11-22 against `2357c6a` (after steps 1–9 in §10). Each r
 - Exceptions used as control flow (`throw File::LoadResponse::invalidFormat`, an enum value). Prefer `std::expected<T, LoadResponse>` (C++23 is already enabled).
 - ~~`(this + 1)->firstZoneIndex()` in `Preset`/`Bag`/`Instrument` relies on the entity living inside a vector with a sentinel. That is fragile, and UB for a stand-alone copy. Compute counts in `ChunkItems` instead.~~ Fixed 2026-11-24 (see §11): counts are stored when the chunk is loaded.
 - ~~Redundant `inline` on in-class definitions throughout~~ (removed 2026-11-24, see §11); `inline static size_t entity_size` is non-const in `Modulator` (const elsewhere).
-- Advertised but unimplemented: mono mode, portamento, retrigger, ~~minimum note duration~~ (implemented 2026-11-26, see §11), generator overrides, `durationBuckets_`, plus the `ENABLE_LOWPASS_FILTER` / `USE_ACCELERATE` flags. Either implement these or remove them from the AU parameter tree and `Package.swift`.
+- Advertised but unimplemented: mono mode, portamento, retrigger, ~~minimum note duration~~ (implemented 2026-11-26, see §11), generator overrides.
 - MIDI channel nibble ignored (omni). Fine for an AUv3 instrument, but worth documenting.
 
 ---

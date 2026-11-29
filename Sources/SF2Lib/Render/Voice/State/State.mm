@@ -163,8 +163,8 @@ State::updateStateMods(const MIDI::ChannelState& channelState) noexcept
   // Overwrite a generator's mods value with the NRPN value configured for it
   std::for_each(Entity::Generator::IndexIterator::begin(), Entity::Generator::IndexIterator::end(), [&](auto index) {
     auto value{channelState.nrpnValue(index)};
-    if (value != 0 || value != gens_[index].mods()) {
-      gens_[index].setMods(value);
+    if (value != 0 || Float(value) != gens_[index].mods()) {
+      gens_[index].setMods(Float(value));
     }
   });
 

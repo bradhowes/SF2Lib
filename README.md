@@ -59,19 +59,11 @@ increase the time it takes to run the tests due to the time it takes to play bac
 
 # Performance
 
-The current code has not been optimized for speed, but it still performs very well on modern devices, including mobile.
-There are two tests (currently) that provide performance metrics:
-
-* testEngineRenderPerformanceUsingCubic4thOrderInterpolation
-* testEngineRenderPerformanceUsingLinearInterpolation
-
-As their name suggests, these exercise a specific interpolation method. They both generate 1 second of audio at a 48K
-sample rate, rendering 96 simultaneous notes. On an optimized build, the more expensive cubic 4th-order interpolation
-tests take ~0.27s to complete, or ~1/4 of the time budget. The faster linear interpolation is down to ~0.25s.
-
-Additional performance gains could be had by following the approach of [FluidSynth][fluid] and render 64 samples at a
-time with no changes to most of the modulators and generators. Furthermore, one could check the pending MIDI event list
-to see if it is empty, and choose a path that supports vectorized rendering.
+The current code been optimized for speed along the audio rendering path, and it performs very well on modern devices, including
+mobile phones. There is one test (currently) that provide performance metrics:
+`testEngineRenderPerformanceUsingCubic4thOrderInterpolation`
+It generates 1 second of audio at a 48K sample rate, rendering 129 simultaneous notes. On an optimized build,
+the test take ~0.3s to complete, or ~1/3 of the time budget.
 
 # Swift Integration
 

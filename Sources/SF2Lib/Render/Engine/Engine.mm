@@ -19,13 +19,13 @@ Engine::Engine()
     sampleRate_{0},
     parameters_{},
     oldestVoiceIndices_{},
+    activeVoiceCountQueue_{dispatch_queue_create("SF2Lib::Engine.activeVoiceCount", DISPATCH_QUEUE_SERIAL)},
     renderSignpost_{os_signpost_id_generate(log_)},
     noteOnSignpost_{os_signpost_id_generate(log_)},
     noteOffSignpost_{os_signpost_id_generate(log_)},
     startVoiceSignpost_{os_signpost_id_generate(log_)},
     stopVoiceSignpost_{os_signpost_id_generate(log_)},
-    workQueue_{dispatch_queue_create("SF2Lib::Engine", DISPATCH_QUEUE_SERIAL)},
-    activeVoiceCountQueue_{dispatch_queue_create("SF2Lib::Engine.activeVoiceCount", DISPATCH_QUEUE_SERIAL)}
+    workQueue_{dispatch_queue_create("SF2Lib::Engine", DISPATCH_QUEUE_SERIAL)}
 {
   makeTree();
 }
@@ -278,7 +278,7 @@ Engine::renderInto(Mixer mixer, AUAudioFrameCount frameCount) noexcept
                                                                                              : nullptr;
       auto& leader = (partner != nullptr && !voice.isPitchLeader()) ? *partner : voice;
       auto follower = partner == nullptr ? nullptr : (&leader == &voice ? partner : &voice);
-      auto renderedVoices = follower != nullptr ? 2 : 1;
+      AUAudioFrameCount renderedVoices = follower != nullptr ? 2 : 1;
 
       if (voice.isActive() || follower != nullptr) {
         if (!budgeted || clock_() - entryTime < timeBudget) {
@@ -720,7 +720,6 @@ Engine::processSysExRequest_WQ(const uint8_t* msg, size_t length) {
   }
 
   const LoadPresetSysExPayload::Fixed* payload = reinterpret_cast<const LoadPresetSysExPayload::Fixed*>(decodedBytes.data());
-  auto presetIndex = payload->presetIndex;
   auto overrideCount = payload->overrideCount;
   available -= sizeof(LoadPresetSysExPayload::Fixed);
 
@@ -969,7 +968,7 @@ void
 Engine::initialize(Float sampleRate) noexcept
 {
   sampleRate_ = sampleRate;
-  minimumNoteDurationSamples_ = minimumNoteDurationMilliseconds_ * sampleRate / 1'000_F;
+  minimumNoteDurationSamples_ = size_t(Float(minimumNoteDurationMilliseconds_) * sampleRate / Float(1'000.0));
   renderingTimeBudgetIntervalNanoseconds_ = uint64_t(1.0e9 / sampleRate);
   allOff_RT();
   for (size_t index = 0; index < traits::maxVoiceCount; ++index) {

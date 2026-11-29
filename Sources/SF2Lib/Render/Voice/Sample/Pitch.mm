@@ -61,5 +61,5 @@ Pitch::configure(const Entity::SampleHeader& header) noexcept
    MIDI key number has no effect on pitch; a value of 100 represents the usual tempered semitone scale.
    */
   auto keyCents{constantPitch ? 0_F : state_.unmodulated(Index::scaleTuning) * (state_.key() - rootKey)};
-  phaseBase_ = keyCents + header.pitchCorrection() + sampleRateDeltaCents;
+  phaseBase_ = Float(keyCents + header.pitchCorrection() + sampleRateDeltaCents);
 }

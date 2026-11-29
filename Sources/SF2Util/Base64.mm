@@ -45,7 +45,7 @@ std::array<std::uint8_t, 256> constexpr decode_table{
 
 std::array<char, 4>
 encode_tripplet(std::uint8_t a, std::uint8_t b, std::uint8_t c) {
-  std::uint32_t const concat_bits = (a << 16) | (b << 8) | c;
+  std::uint32_t const concat_bits = std::uint32_t(a << 16) | std::uint32_t(b << 8) | std::uint32_t(c);
   auto const b64_char1 = encode_table[(concat_bits >> 18) & 0b0011'1111];
   auto const b64_char2 = encode_table[(concat_bits >> 12) & 0b0011'1111];
   auto const b64_char3 = encode_table[(concat_bits >> 6) & 0b0011'1111];
@@ -54,7 +54,7 @@ encode_tripplet(std::uint8_t a, std::uint8_t b, std::uint8_t c) {
 }
 
 inline bool is_valid_base64_char(char c) {
-  auto const decode_byte = decode_table[c];
+  auto const decode_byte = decode_table[size_t(c)];
   return decode_byte != 0x64;
 }
 
@@ -77,10 +77,10 @@ inline bool is_valid_base64_str(std::string_view const encoded_str) {
 
 std::array<std::uint8_t, 3>
 decode_quad(char a, char b, char c, char d) {
-  std::uint32_t const concat_bytes = ((decode_table[a] << 18) |
-                                      (decode_table[b] << 12) |
-                                      (decode_table[c] << 6) |
-                                      decode_table[d]);
+  std::uint32_t const concat_bytes = (std::uint32_t(decode_table[size_t(a)] << 18) |
+                                      std::uint32_t(decode_table[size_t(b)] << 12) |
+                                      std::uint32_t(decode_table[size_t(c)] << 6) |
+                                      std::uint32_t(decode_table[size_t(d)]));
   std::uint8_t const byte1 = (concat_bytes >> 16) & 0b1111'1111;
   std::uint8_t const byte2 = (concat_bytes >> 8) & 0b1111'1111;
   std::uint8_t const byte3 = concat_bytes & 0b1111'1111;

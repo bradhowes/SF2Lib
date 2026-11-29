@@ -19,11 +19,11 @@ constexpr Float positiveLinear(size_t maxValue, size_t index) noexcept {
 }
 
 constexpr Float positiveConcave(size_t maxValue, size_t index) noexcept {
-  return index == maxValue ? 1_F : -40_F / 96_F * log10(Float(maxValue - index) / Float(maxValue));
+  return index == maxValue ? Float(1.0) : Float(-40.0) / Float(96.0) * log10(Float(maxValue - index) / Float(maxValue));
 }
 
 constexpr Float positiveConvex(size_t maxValue, size_t index) noexcept {
-  return index == 0 ? 0_F : 1_F + 40_F / 96_F * log10(Float(index) / Float(maxValue));
+  return index == 0 ? Float(0.0) : Float(1.0) + Float(40.0) / Float(96.0) * log10(Float(index) / Float(maxValue));
 }
 
 constexpr Float positiveSwitched(size_t maxValue, size_t index) noexcept {
@@ -31,19 +31,19 @@ constexpr Float positiveSwitched(size_t maxValue, size_t index) noexcept {
 }
 
 constexpr Float negativeLinear(size_t maxValue, size_t index) noexcept {
-  return 1_F - positiveLinear(maxValue, index);
+  return Float(1.0) - positiveLinear(maxValue, index);
 }
 
 constexpr Float negativeConcave(size_t maxValue, size_t index) noexcept {
-  return index == 0 ? 1_F : -40_F / 96_F * log10(Float(index) / Float(maxValue));
+  return index == 0 ? Float(1.0) : Float(-40.0) / Float(96.0) * log10(Float(index) / Float(maxValue));
 }
 
 constexpr Float negativeConvex(size_t maxValue, size_t index) noexcept {
-  return index == maxValue ? 0_F : 1_F + 40_F / 96_F * log10(Float(maxValue - index) / Float(maxValue));
+  return index == maxValue ? Float(0.0) : Float(1.0) + Float(40.0) / Float(96.0) * log10(Float(maxValue - index) / Float(maxValue));
 }
 
 constexpr Float negativeSwitched(size_t maxValue, size_t index) noexcept {
-  return 1_F - positiveSwitched(maxValue, index);
+  return Float(1.0) - positiveSwitched(maxValue, index);
 }
 
 using Generator = Float(*)(size_t, size_t);

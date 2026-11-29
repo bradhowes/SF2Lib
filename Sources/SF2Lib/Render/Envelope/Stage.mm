@@ -9,14 +9,14 @@ void
 Stage::setConstant(int durationInSamples) noexcept
 {
   durationInSamples_ = std::max(durationInSamples, 0);
-  increment_ = 0_F;
+  increment_ = Float(0.0);
 }
 
 void
 Stage::setAttack(int durationInSamples) noexcept
 {
   durationInSamples_ = std::max(durationInSamples, 1);
-  increment_ = 1_F / durationInSamples_;
+  increment_ = Float(1.0) / Float(durationInSamples_);
 }
 
 void
@@ -24,7 +24,7 @@ Stage::setDecay(Float sustainLevel, int durationInSamples) noexcept
 {
   durationInSamples_ = std::max(durationInSamples, 1);
   if (durationInSamples_ == 1) {
-    increment_ = sustainLevel - 1_F;
+    increment_ = sustainLevel - Float(1.0);
     return;
   }
 
@@ -37,20 +37,20 @@ Stage::setDecay(Float sustainLevel, int durationInSamples) noexcept
    - Calculate the actual duration to go from 1.0 to the sustain level
    - Recalculate the increment so that we reach the sustain level after the duration samples counts have passed.
    */
-  auto span = (1_F - sustainLevel);
-  if (span == 0_F) {
-    increment_ = 0_F;
+  auto span = Float(1.0) - sustainLevel;
+  if (span == Float(0.0)) {
+    increment_ = Float(0.0);
     return;
   }
 
   auto increment = -1_F / durationInSamples_;
   durationInSamples_ = std::max(static_cast<int>(floor(span / -increment)), 1);
-  increment_ = (1_F - sustainLevel) / -durationInSamples_;
+  increment_ = (Float(1.0) - sustainLevel) / Float(-durationInSamples_);
 }
 
 void
 Stage::setRelease(int durationInSamples) noexcept
 {
   durationInSamples_ = std::max(durationInSamples, 1);
-  increment_ = -1_F / durationInSamples_;
+  increment_ = Float(-1.0) / Float(durationInSamples_);
 }

@@ -47,7 +47,7 @@ enum struct StageIndex : size_t {
  @returns attenuation in centibels in [0, NoiseFloorCentiBels]
  */
 constexpr Float volumeEnvelopeToCentibels(Float value) noexcept {
-  return SF2::DSP::NoiseFloorCentiBels * (1_F - std::clamp<Float>(value, 0_F, 1_F));
+  return SF2::DSP::NoiseFloorCentiBels * (Float(1.0) - std::clamp<Float>(value, 0_F, 1_F));
 }
 
 /**
@@ -58,7 +58,7 @@ constexpr Float volumeEnvelopeToCentibels(Float value) noexcept {
  @returns normalized volume envelope value in [0.0, 1.0]
  */
 constexpr Float centibelsToVolumeEnvelope(Float centibels) noexcept {
-  return 1_F - std::clamp<Float>(centibels, 0_F, SF2::DSP::NoiseFloorCentiBels) / SF2::DSP::NoiseFloorCentiBels;
+  return Float(1.0) - std::clamp<Float>(centibels, 0_F, SF2::DSP::NoiseFloorCentiBels) / SF2::DSP::NoiseFloorCentiBels;
 }
 
 /**
@@ -128,7 +128,7 @@ public:
   using Index = Entity::Generator::Index;
   using State = Render::Voice::State::State;
 
-  static constexpr Float noteAbortReleaseDuration = 0.005; // 5ms
+  static constexpr Float noteAbortReleaseDuration = Float(0.005); // 5ms
 
   /**
    Note has been released, so jump to the release stage.

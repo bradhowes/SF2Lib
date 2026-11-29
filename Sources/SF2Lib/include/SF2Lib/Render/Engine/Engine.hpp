@@ -77,7 +77,7 @@ public:
 
   void setMinimumNoteDuration(size_t milliseconds) noexcept {
     minimumNoteDurationMilliseconds_ = milliseconds;
-    minimumNoteDurationSamples_ = milliseconds * sampleRate_ / 1'000_F;
+    minimumNoteDurationSamples_ = size_t(Float(milliseconds) * sampleRate_ / 1'000_F);
   }
 
   size_t minimumNoteDuration() const noexcept { return minimumNoteDurationMilliseconds_; }
@@ -400,7 +400,7 @@ private:
    Routine run outside of the render thread to load an SF2 file and make active a preset in it.
 
    @param path the file to load from
-   @param index the preset to make active
+   @param presetIndex the preset to make active
    @returns IO::File::LoadResponse::OK if the loading was successful
    */
   IO::File::LoadResponse beginLoadFileAndPreset_WQ(std::string path, size_t presetIndex);
@@ -409,7 +409,7 @@ private:
    Routine run outside of the render thread to load a secure bookmark to an SF2 file and make active a preset in it.
 
    @param bookmark the bookmark to load from
-   @param index the preset to make active
+   @param presetIndex the preset to make active
    @returns IO::File::LoadResponse::OK if the loading was successful
    */
   IO::File::LoadResponse beginLoadBookmarkAndPreset_WQ(NSData* bookmark, size_t presetIndex);
