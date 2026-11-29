@@ -33,6 +33,10 @@ Engine::Engine()
 void
 Engine::setRenderingFormat(NSInteger busCount, AVAudioFormat* format, AUAudioFrameCount maxFramesToRender) noexcept
 {
+  for (size_t send = 0; send < sendSamples_.size(); ++send) {
+    sendSamples_[send].assign(format.channelCount, std::vector<AUValue>(maxFramesToRender, 0.0f));
+    sendPointers_[send].resize(format.channelCount);
+  }
   super::setRenderingFormat(busCount, format, maxFramesToRender);
   initialize(Float(format.sampleRate));
 }

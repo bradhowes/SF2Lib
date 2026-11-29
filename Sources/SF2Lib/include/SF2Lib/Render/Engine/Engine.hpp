@@ -104,6 +104,13 @@ public:
    */
   void setRenderingFormat(NSInteger busCount, AVAudioFormat* format, AUAudioFrameCount maxFramesToRender) noexcept;
 
+  AUAudioUnitStatus processAndRender(const AudioTimeStamp* timestamp, UInt32 frameCount, NSInteger outputBusNumber,
+                                     AudioBufferList* output, const AURenderEvent* events,
+                                     AURenderPullInputBlock pullInputBlock) noexcept {
+    sendOffset_ = 0;
+    return super::processAndRender(timestamp, frameCount, outputBusNumber, output, events, pullInputBlock);
+  }
+
   /// @returns the current sample rate
   Float sampleRate() const noexcept { return sampleRate_; }
 
@@ -160,28 +167,31 @@ public:
    */
   void doRendering(NSInteger outputBusNumber, DSPHeaders::BusBuffers, DSPHeaders::BusBuffers outs,
                           AUAudioFrameCount frameCount) noexcept {
-    // All of the work is done when working with output bus 0. If wired correctly, busses 1 and 2 will
-    // hold the buffered values that were created here.
+    // Send buffers are owned by the engine and survive the host's individual bus render calls.
     if (outputBusNumber == 0) {
-      // The voices will add their samples to the mixer so clear them here.
-      outs.clear(frameCount);
-      busBuffers(1).clear(frameCount);
-      busBuffers(2).clear(frameCount);
-
-      if (presetChangesPending() == 0) {
-        renderInto(Mixer(outs, busBuffers(1), busBuffers(2)), frameCount);
+      for (size_t send = 0; send < sendSamples_.size(); ++send) {
+        for (size_t channel = 0; channel < sendPointers_[send].size(); ++channel) {
+          sendPointers_[send][channel] = sendSamples_[send][channel].data() + sendOffset_;
+        }
       }
-    } else {
-      // Effects sends are generated alongside bus 0 and retained in owned buffers.
-      auto cached = busBuffers(size_t(outputBusNumber));
+      DSPHeaders::BusBuffers chorus(sendPointers_[0]);
+      DSPHeaders::BusBuffers reverb(sendPointers_[1]);
+      outs.clear(frameCount);
+      chorus.clear(frameCount);
+      reverb.clear(frameCount);
+      if (presetChangesPending() == 0) {
+        renderInto(Mixer(outs, chorus, reverb), frameCount);
+      }
+    } else if (outputBusNumber <= 2) {
+      auto& send = sendSamples_[size_t(outputBusNumber - 1)];
       for (size_t channel = 0; channel < outs.size(); ++channel) {
-        auto source = cached.channel(channel, frameCount);
         auto destination = outs.channel(channel, frameCount);
-        if (!source.empty() && !destination.empty() && source.data() != destination.data()) {
-          std::copy(source.begin(), source.end(), destination.begin());
+        if (!destination.empty()) {
+          std::copy_n(send[channel].data() + sendOffset_, frameCount, destination.data());
         }
       }
     }
+    sendOffset_ += frameCount;
   }
 
   /// API for EventProcessor
@@ -324,6 +334,10 @@ public:
   IO::File::LoadResponse loadBookmarkAndPreset(NSData* bookmark, size_t presetIndex);
 
 private:
+  std::array<std::vector<std::vector<AUValue>>, 2> sendSamples_;
+  std::array<std::vector<AUValue*>, 2> sendPointers_;
+  AUAudioFrameCount sendOffset_{0};
+
   Engine(const Engine&) = delete;
   Engine(Engine&&) = delete;
 
