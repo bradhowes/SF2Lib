@@ -10,6 +10,10 @@ jobs:
   build:
     runs-on: xcode-27
     steps:
+    - name: Clean Derived Data
+      run: |
+        rm -rf ~/Library/Developer/Xcode/DerivedData/*
+        rm -rf .DerivedData-iOS .DerivedData-macOS
     - name: Checkout
       uses: actions/checkout@v4
     - name: Select Xcode
@@ -18,8 +22,15 @@ jobs:
       run: xcrun simctl list devices
     - name: Download iOS
       run: xcodebuild -downloadPlatform iOS
+    - name: Start sim
+      run: xcrun simctl boot 4DF1AA75-A2F8-4E1A-AF15-154F8671CBBC || echo "already booted"
     - name: Build, test, and code coverage
       run: make
+    - name: Archive coverage artifacts
+      uses: actions/upload-artifact@v4
+      with:
+        name: coverage
+        path: ${{github.workspace }}/coverage
     - name: Create Coverage Badge
       uses: schneegans/dynamic-badges-action@v1.7.0
       with:
