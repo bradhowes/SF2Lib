@@ -871,3 +871,18 @@ The unit coverage of individual classes is good: Bounds, envelopes, LFO, modulat
 - They are now marked `[[gnu::always_inline]]`. That works whatever optimisation level the app using the package picks, which a package cannot set (and `unsafeFlags` are blocked by the pre-commit hook). Only the per-block functions (`renderBlock`, `fillBlock`) remain out of line. `SF2Lib.o` is about the same size (398 KB).
 - No output change: all hard-coded sample tests pass unchanged. Clang's `-ffp-contract=on` fuses only within a source expression, so inlining cannot change rounding.
 - Release `RenderPerformanceTests`, measured in one session: held notes 32.0 ms before, 26.4 ms after (about 18%); long attack 35.4 ms before, 29.6 ms after (about 16%). These session numbers run 1-2 ms above earlier entries; compare within an entry, not across entries.
+
+**Follow-up (2026-12-03): ChannelState audit, minor issues. `make test-macOS`: 435 tests, 0 failures.**
+- Audit of `ChannelState` against the voices: every MIDI state value (CCs, key and channel pressure, pitch wheel, RPN 0, SF2 NRPNs, pedals) reaches `State::updateStateMods` on all active voices, and every default modulator (8.4) drives a value that `Voice::sliceControls` reads each render slice. So the defaults all act on sounding notes.
+- `ChannelState::setContinuousControllerValue` now does what its `@returns` says ("valid and meaningful change"); it used to return `true` for everything:
+  - A controller number or data byte above 127 is rejected and nothing is stored. Before, CC 7 = 200 was stored (and clamped to 127 by `ValueTransformer`), and a controller number above 127 would have indexed past `continuousControllerValues_`.
+  - `true` only when the change can alter a voice: a new value for a controller that may be a modulator source (`Source::isValid`, 8.2.1), or a Data Entry that changes an SF2 NRPN value (9.6) or the RPN 0 pitch wheel sensitivity. `decodeNRPN` and `applyRPNDataEntry` now report whether they changed a value. Bank select, RPN/NRPN selection, LSBs and repeated values are still recorded but return `false`, so `Engine::processControlChange_RT` no longer recomputes every voice's modulators for them. Pedal handling is unchanged, since the engine compares `pedalState` before and after.
+- `State::updateStateMods`: the condition around `setMods` always held in effect, so it is now an unconditional `setMods`.
+- `ChannelState::dump` prints CC values as numbers, not characters.
+- New tests:
+  - `ChannelStateTests/testSetContinuousControllerValueReportsMeaningfulChanges`: return values for modulator-source CCs, repeats, non-source CCs, out-of-range bytes and controller numbers, RPN 0 and SF2 NRPN Data Entry.
+  - `EngineTests/testControlChangesThatAffectVoicesReachSoundingNotes` (end to end through `doMIDIEvent`): an SF2 NRPN coarse tune and CC 7 sound the same before the note-on or while the note sounds; CC 7 with a data byte of 200 changes nothing and does not replace an earlier value; bank select does not affect a sounding note. The data-byte check fails without the fix.
+- **Left over** (from the same audit):
+  - Envelope stage times and sustain levels, and LFO frequency and delay, are read only in `Voice::start`. A modulator that targets them (e.g. CC 72 release or CC 73 attack) only affects later notes.
+  - `ValueProvider::keyPressure` looks up `state.key()`, which follows `forcedMIDIKey` (#46); poly pressure is stored under the physical key, so it should use `eventKey()`.
+  - `Engine::doMIDIEvent` passes the key-pressure key byte to `setNotePressure` unchecked; `checkedVectorIndexing` only validates in `CHECKED_VECTOR_INDEXING` builds, so a byte of 128 or more writes past `notePressureValues_`.

@@ -209,6 +209,56 @@ using namespace SF2::MIDI;
   XCTAssertTrue(channel.pedalState().softPedalActive);
 }
 
+- (void)testSetContinuousControllerValueReportsMeaningfulChanges {
+  ChannelState channel;
+
+  // A new value for a controller that can be a modulator source (SF2.01 8.2.1) is meaningful. The same value again
+  // is not.
+  XCTAssertTrue(channel.setContinuousControllerValue(ControlChange::modulationWheelMSB, 64));
+  XCTAssertFalse(channel.setContinuousControllerValue(ControlChange::modulationWheelMSB, 64));
+  XCTAssertTrue(channel.setContinuousControllerValue(ControlChange::volumeMSB, 80));
+  XCTAssertTrue(channel.setContinuousControllerValue(ControlChange::sustainSwitch, 127));
+  XCTAssertTrue(channel.pedalState().sustainPedalActive);
+
+  // Controllers that cannot be modulator sources are recorded but are not meaningful.
+  XCTAssertFalse(channel.setContinuousControllerValue(ControlChange::bankSelectMSB, 3));
+  XCTAssertEqual(3, channel.continuousControllerValue(ControlChange::bankSelectMSB));
+  XCTAssertFalse(channel.setContinuousControllerValue(ControlChange::bankSelectLSB, 4));
+  XCTAssertEqual(4, channel.continuousControllerValue(ControlChange::bankSelectLSB));
+  XCTAssertFalse(channel.setContinuousControllerValue(ControlChange::volumeLSB, 5));
+  XCTAssertEqual(5, channel.continuousControllerValue(ControlChange::volumeLSB));
+
+  // Values above 127 are not MIDI v1 data bytes: rejected and not recorded.
+  XCTAssertFalse(channel.setContinuousControllerValue(ControlChange::volumeMSB, 128));
+  XCTAssertFalse(channel.setContinuousControllerValue(ControlChange::volumeMSB, 255));
+  XCTAssertEqual(80, channel.continuousControllerValue(ControlChange::volumeMSB));
+  XCTAssertFalse(channel.setContinuousControllerValue(ControlChange(128), 1));
+  XCTAssertFalse(channel.setContinuousControllerValue(ControlChange(255), 1));
+
+  // RPN 0: selecting is not meaningful; a Data Entry is only meaningful when it changes the sensitivity.
+  XCTAssertFalse(channel.setContinuousControllerValue(ControlChange::rpnMSB, 0));
+  XCTAssertFalse(channel.setContinuousControllerValue(ControlChange::rpnLSB, 0));
+  XCTAssertTrue(channel.setContinuousControllerValue(ControlChange::dataEntryMSB, 12));
+  XCTAssertFalse(channel.setContinuousControllerValue(ControlChange::dataEntryMSB, 12));
+  XCTAssertFalse(channel.setContinuousControllerValue(ControlChange::dataEntryLSB, 50));
+  XCTAssertEqual(12, channel.pitchWheelSensitivity());
+
+  // A Data Entry with an unsupported RPN selected is not meaningful.
+  XCTAssertFalse(channel.setContinuousControllerValue(ControlChange::rpnLSB, 1));
+  XCTAssertFalse(channel.setContinuousControllerValue(ControlChange::dataEntryMSB, 3));
+  XCTAssertEqual(12, channel.pitchWheelSensitivity());
+
+  // SF2 NRPN: selecting is not meaningful; a Data Entry is only meaningful when it changes the generator value.
+  XCTAssertFalse(channel.setContinuousControllerValue(ControlChange::nrpnMSB, 120));
+  XCTAssertFalse(channel.setContinuousControllerValue(ControlChange::nrpnLSB, 51)); // coarseTune
+  XCTAssertTrue(channel.setContinuousControllerValue(ControlChange::dataEntryMSB, 70));
+  auto coarseTune = channel.nrpnValue(SF2::Entity::Generator::Index::coarseTune);
+  XCTAssertNotEqual(0, coarseTune);
+  XCTAssertFalse(channel.setContinuousControllerValue(ControlChange::dataEntryMSB, 70));
+  XCTAssertTrue(channel.setContinuousControllerValue(ControlChange::dataEntryLSB, 1));
+  XCTAssertNotEqual(coarseTune, channel.nrpnValue(SF2::Entity::Generator::Index::coarseTune));
+}
+
 - (void)testNRPNActivation {
   ChannelState channelState;
 

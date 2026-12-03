@@ -4,9 +4,20 @@
 
 #include "DSPHeaders/Types.hpp"
 #include "SF2File/Entity/Generator/Definition.hpp"
+#include "SF2File/Entity/Modulator/Source.hpp"
 #include "SF2Lib/MIDI/ChannelState.hpp"
 
 using namespace SF2::MIDI;
+
+namespace {
+
+/// @returns true if the controller may be the source of a modulator (SF2.01 8.2.1)
+bool isModulatorSource(ControlChange cc) noexcept {
+  using Source = SF2::Entity::Modulator::Source;
+  return Source(Source::CC(DSPHeaders::valueOf(cc))).isValid();
+}
+
+} // namespace
 
 void
 ChannelState::reset() noexcept
@@ -50,7 +61,7 @@ ChannelState::reset() noexcept
   pedalState_ = {false, false, false};
 }
 
-void
+bool
 ChannelState::applyRPNDataEntry(uint8_t value) noexcept
 {
   auto msb = continuousControllerValues_[ControlChange::rpnMSB];
@@ -60,8 +71,12 @@ ChannelState::applyRPNDataEntry(uint8_t value) noexcept
   // the SF2.01 "pitch wheel sensitivity" modulator source (8.2.1, index 16). The Data Entry LSB holds additional cents;
   // the modulator source only has semitone resolution, so it is ignored.
   if (msb == 0 && lsb == 0) {
-    pitchWheelSensitivity_ = value & 0x7F;
+    int sensitivity = value & 0x7F;
+    if (sensitivity == pitchWheelSensitivity_) return false;
+    pitchWheelSensitivity_ = sensitivity;
+    return true;
   }
+  return false;
 }
 
 bool
@@ -75,7 +90,9 @@ ChannelState::decodeNRPN(MIDI::ControlChange cc, uint8_t value) noexcept
     auto lsb = 0x7F & checkedVectorIndexing(continuousControllerValues_,
                                             static_cast<size_t>(MIDI::ControlChange::dataEntryLSB));
     auto factor = Entity::Generator::Definition::definition(index).nrpnMultiplier();
-    nrpnValues_[index] = ((msb | lsb) - 8192) * factor;
+    auto nrpnValue = ((msb | lsb) - 8192) * factor;
+    if (nrpnValue == nrpnValues_[index]) return false;
+    nrpnValues_[index] = nrpnValue;
     return true;
   };
 
@@ -187,9 +204,17 @@ ChannelState::resetControllers() noexcept
 bool
 ChannelState::setContinuousControllerValue(MIDI::ControlChange cc, uint8_t value) noexcept
 {
+  // MIDI v1 controller numbers and data bytes are 7 bits. Anything else is not a valid message, and the controller
+  // number would index past the end of `continuousControllerValues_`.
+  if (DSPHeaders::valueOf(cc) > 127 || value > 127) return false;
+
   if (decodeNRPN(cc, value)) return true;
 
+  // Only a controller that a modulator may use as its source (SF2.01 8.2.1) can change a voice's generator values.
+  // The others (bank select, Data Entry, RPN/NRPN selection, and the LSBs 32-63) are still recorded.
+  auto changed = continuousControllerValues_[cc] != value;
   continuousControllerValues_[cc] = value;
+  auto meaningful = changed && isModulatorSource(cc);
 
   switch (cc) {
     case ControlChange::rpnMSB:
@@ -205,7 +230,7 @@ ChannelState::setContinuousControllerValue(MIDI::ControlChange cc, uint8_t value
       break;
 
     case ControlChange::dataEntryMSB:
-      if (rpnSelected_) applyRPNDataEntry(value);
+      if (rpnSelected_) meaningful = applyRPNDataEntry(value);
       break;
 
     case ControlChange::sustainSwitch:
@@ -224,14 +249,15 @@ ChannelState::setContinuousControllerValue(MIDI::ControlChange cc, uint8_t value
       break;
   }
 
-  return true;
+  return meaningful;
 }
 
 void
 ChannelState::dump() const
 {
   for (size_t index = 0; index < 128; ++index) {
-    std::cout << "CC " << index << " = " << continuousControllerValues_[index] << '\n';
+    // Promote to int so that the value prints as a number and not as a character.
+    std::cout << "CC " << index << " = " << int(continuousControllerValues_[index]) << '\n';
   }
   for (auto pos = Entity::Generator::IndexIterator::begin(); pos != Entity::Generator::IndexIterator::end(); ++pos) {
     std::cout << "NRPN " << DSPHeaders::valueOf(*pos) << " = " << nrpnValues_[*pos] << '\n';

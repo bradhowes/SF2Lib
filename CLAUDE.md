@@ -13,7 +13,8 @@ generating audio samples. Only then is it safe to allocate and dispose of memory
 The plan lives in **`Docs/CodeReview.md`**. Work through §10 ("Suggested order of work") **one step at a time**:
 
 1. Read the relevant findings in §3–§5 before changing any code.
-2. Make the fix. Add or update tests that exercise the behaviour end to end, through `Engine::doMIDIEvent` / `TestEngineHarness` where that makes sense, not just at unit level.
+2. Make the fix. Add or update tests that exercise the behaviour end to end, through `Engine::doMIDIEvent` / `TestEngineHarness`
+where that makes sense, not just at unit level.
 3. Build and run the full test suite. All tests must pass.
 4. Append an entry to §11 (Progress log): what changed, which tests were added, and anything left over.
 5. Stop and summarise for the user. Don't start the next step without being asked.
@@ -50,7 +51,8 @@ must stay `false` in commits.
 namespaces mirroring directories.
 - Functions suffixed `_RT` are intended for the render thread. Don't add allocation, locks, file I/O, Objective-C messaging or
 exceptions to render-thread paths.
-- Don't put `noexcept` on code that can throw or that calls code that throws. Parser errors currently use `throw File::LoadResponse`.
+- Don't put `noexcept` on code that can throw or that calls code that throws. Parser errors currently use
+`throw File::LoadResponse`.
 - Untrusted input (SF2 files, MIDI/SysEx bytes) must be validated before it is used as an index.
 - Keep changes focused on the current step. Note unrelated problems in the progress log rather than fixing them in passing.
 - Don't commit build products, `cmake/` output, or editor backup files (`.~/`, `*~`).

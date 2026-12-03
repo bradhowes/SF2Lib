@@ -1799,6 +1799,54 @@ static LiveAttenuationResult renderLiveAttenuationChange(const std::string& path
   XCTAssertFalse(wide == unbent);
 }
 
+- (void)testControlChangesThatAffectVoicesReachSoundingNotes
+{
+  // `ChannelState::setContinuousControllerValue` only reports changes that can affect a voice, and the engine only
+  // updates the sounding voices for those. Each change below must therefore sound the same whether it arrives before
+  // the note-on or while the note sounds, and a rejected or irrelevant message must not change the output at all.
+  using Bytes = std::array<uint8_t, 3>;
+  const Bytes selectNRPNMsb{0xB0, 99, 120};
+  const Bytes selectCoarseTune{0xB0, 98, uint8_t(Index::coarseTune)};
+  // 9.6.3: the Data Entry MSB applies the value, combined with the most recent LSB: (0x40 << 7 | 7) - 8192 = +7
+  const Bytes coarseTuneLsb{0xB0, 38, 7};
+  const Bytes coarseTuneMsb{0xB0, 6, 0x40};
+  const Bytes volume{0xB0, 7, 40};
+  const Bytes invalidVolume{0xB0, 7, 200};
+  const Bytes bankSelect{0xB0, 0, 1};
+
+  const auto path = self.contexts->context0.path();
+  auto render = [&path](std::vector<Bytes> before, std::vector<Bytes> after) {
+    auto harness{TestEngineHarness{}};
+    harness.load(path, 0);
+    auto mixer{harness.createMixer(0.25)};
+    for (const auto& bytes : before) harness.sendRaw(bytes);
+    harness.sendNoteOn(60, 100);
+    for (const auto& bytes : after) harness.sendRaw(bytes);
+    harness.renderToEnd(mixer);
+    const AUValue* data = harness.dryBuffer().floatChannelData[0];
+    return std::vector<AUValue>(data, data + harness.bufferFrameCount());
+  };
+
+  auto plain = render({}, {});
+
+  // SF2 NRPN Data Entry (9.6) on a sounding note.
+  auto tunedBefore = render({selectNRPNMsb, selectCoarseTune, coarseTuneLsb, coarseTuneMsb}, {});
+  XCTAssertFalse(tunedBefore == plain);
+  XCTAssertTrue(render({}, {selectNRPNMsb, selectCoarseTune, coarseTuneLsb, coarseTuneMsb}) == tunedBefore);
+
+  // A CC used by a default modulator (CC 7, 8.4.5) on a sounding note.
+  auto quietBefore = render({volume}, {});
+  XCTAssertFalse(quietBefore == plain);
+  XCTAssertTrue(render({}, {volume}) == quietBefore);
+
+  // A data byte above 127 is rejected: it neither changes the sounding note nor replaces the earlier value.
+  XCTAssertTrue(render({}, {invalidVolume}) == plain);
+  XCTAssertTrue(render({volume}, {invalidVolume}) == quietBefore);
+
+  // Bank select does not affect a sounding note.
+  XCTAssertTrue(render({}, {bankSelect}) == plain);
+}
+
 - (void)testShortLoopAtHighPitchKeepsLooping
 {
   // §3.3: a loop shorter than the per-sample increment used to be wrapped by a single subtraction, so the play position

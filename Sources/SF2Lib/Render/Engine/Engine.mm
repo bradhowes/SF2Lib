@@ -612,8 +612,8 @@ Engine::processControlChange_RT(MIDI::ControlChange cc, uint8_t value) noexcept
 {
   auto previousPedalState = channelState_.pedalState();
 
-  // Delegate the processing of the CC values. If a value was actually changed, then notify the active voices so that
-  // they can update their generators that rely on CC values.
+  // Delegate the processing of the CC values. If the change can affect a voice (a modulator source, an SF2 NRPN or the
+  // pitch wheel sensitivity), then notify the active voices so that they can update their generators.
   if (channelState_.setContinuousControllerValue(cc, value)) {
     notifyActiveVoicesChannelStateChanged_RT();
   }

@@ -98,8 +98,18 @@ public:
   /**
    Set the continuous controller value.
 
+   A controller ID or value above 127 is not a MIDI v1 controller message: it is ignored and `false` is returned. A
+   valid value is always recorded, but the change is only reported as meaningful when it can alter a sounding voice:
+
+   - the value of a controller that may be a modulator source (SF2.01 8.2.1) changed, or
+   - a Data Entry changed the value of a SoundFont 2.01 NRPN (9.6) or of RPN 0, the pitch wheel sensitivity.
+
+   Bank select, RPN/NRPN selection, LSB values and repeated values therefore return `false`. Pedal state is updated
+   either way; callers should compare `pedalState` before and after to act on pedal changes.
+
    @param id the controller ID
    @param value the value to set for the controller
+   @returns `true` if valid and meaningful change
    */
   bool setContinuousControllerValue(MIDI::ControlChange id, uint8_t value) noexcept;
 
@@ -145,10 +155,12 @@ private:
   using ContinuousControllerValues = DSPHeaders::EnumIndexableValueArray<uint8_t, ControlChange, 128>;
   using NotePressureValues = std::array<uint8_t, Note::Max + 1>;
 
+  /// Track SF2 NRPN selection and apply Data Entry values to it. @returns true if an NRPN value changed.
   bool decodeNRPN(MIDI::ControlChange cc, uint8_t value) noexcept;
 
-  /// Apply a Data Entry MSB value to the currently selected RPN, if it is one we support.
-  void applyRPNDataEntry(uint8_t value) noexcept;
+  /// Apply a Data Entry MSB value to the currently selected RPN, if it is one we support. @returns true if a value
+  /// changed.
+  bool applyRPNDataEntry(uint8_t value) noexcept;
 
   ContinuousControllerValues continuousControllerValues_{};
   NotePressureValues notePressureValues_{};
