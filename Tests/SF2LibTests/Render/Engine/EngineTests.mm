@@ -327,31 +327,31 @@ static LiveAttenuationResult renderLiveAttenuationChange(const std::string& path
   [self dumpSamples: samples];
 
   auto epsilon = self.epsilon;
-  XCTAssertEqualWithAccuracy(0.0393230803311, samples[0], self.epsilon);
-  XCTAssertEqualWithAccuracy(0.0598416849971, samples[1], self.epsilon);
-  XCTAssertEqualWithAccuracy(0.0411321520805, samples[2], self.epsilon);
-  XCTAssertEqualWithAccuracy(0.0626337751746, samples[3], self.epsilon);
-  XCTAssertEqualWithAccuracy(0.0224862080067, samples[4], self.epsilon);
-  XCTAssertEqualWithAccuracy(0.035814832896, samples[5], self.epsilon);
-  XCTAssertEqualWithAccuracy(0.0570374876261, samples[6], self.epsilon);
-  XCTAssertEqualWithAccuracy(0.0400595217943, samples[7], self.epsilon);
-  XCTAssertEqualWithAccuracy(0.0623017325997, samples[8], self.epsilon);
-  XCTAssertEqualWithAccuracy(0.0223603714257, samples[9], self.epsilon);
-  XCTAssertEqualWithAccuracy(0.0357643552125, samples[10], self.epsilon);
-  XCTAssertEqualWithAccuracy(0.0570416264236, samples[11], self.epsilon);
-  XCTAssertEqualWithAccuracy(0.0400614142418, samples[12], self.epsilon);
-  XCTAssertEqualWithAccuracy(0.0623017325997, samples[13], self.epsilon);
-  XCTAssertEqualWithAccuracy(0.0223603714257, samples[14], self.epsilon);
-  XCTAssertEqualWithAccuracy(0.0357643552125, samples[15], self.epsilon);
-  XCTAssertEqualWithAccuracy(0.0570416264236, samples[16], self.epsilon);
-  XCTAssertEqualWithAccuracy(0.0400614142418, samples[17], self.epsilon);
-  XCTAssertEqualWithAccuracy(0.0623017325997, samples[18], self.epsilon);
-  XCTAssertEqualWithAccuracy(0.0223603714257, samples[19], self.epsilon);
-  XCTAssertEqualWithAccuracy(0.0357643552125, samples[20], self.epsilon);
-  XCTAssertEqualWithAccuracy(0.0570416264236, samples[21], self.epsilon);
-  XCTAssertEqualWithAccuracy(0.0400614142418, samples[22], self.epsilon);
-  XCTAssertEqualWithAccuracy(0.0623017325997, samples[23], self.epsilon);
-  XCTAssertEqualWithAccuracy(0.0223603714257, samples[24], self.epsilon);
+  XCTAssertEqualWithAccuracy(0.0393231362104, samples[0], self.epsilon);
+  XCTAssertEqualWithAccuracy(0.0598310753703, samples[1], self.epsilon);
+  XCTAssertEqualWithAccuracy(0.0411264933646, samples[2], self.epsilon);
+  XCTAssertEqualWithAccuracy(0.062597386539, samples[3], self.epsilon);
+  XCTAssertEqualWithAccuracy(0.0224051773548, samples[4], self.epsilon);
+  XCTAssertEqualWithAccuracy(0.0357921645045, samples[5], self.epsilon);
+  XCTAssertEqualWithAccuracy(0.0570051893592, samples[6], self.epsilon);
+  XCTAssertEqualWithAccuracy(0.0400396510959, samples[7], self.epsilon);
+  XCTAssertEqualWithAccuracy(0.0622595250607, samples[8], self.epsilon);
+  XCTAssertEqualWithAccuracy(0.0222768001258, samples[9], self.epsilon);
+  XCTAssertEqualWithAccuracy(0.0357404537499, samples[10], self.epsilon);
+  XCTAssertEqualWithAccuracy(0.057009421289, samples[11], self.epsilon);
+  XCTAssertEqualWithAccuracy(0.0400415882468, samples[12], self.epsilon);
+  XCTAssertEqualWithAccuracy(0.0622595250607, samples[13], self.epsilon);
+  XCTAssertEqualWithAccuracy(0.0222768001258, samples[14], self.epsilon);
+  XCTAssertEqualWithAccuracy(0.0357404537499, samples[15], self.epsilon);
+  XCTAssertEqualWithAccuracy(0.057009421289, samples[16], self.epsilon);
+  XCTAssertEqualWithAccuracy(0.0400415882468, samples[17], self.epsilon);
+  XCTAssertEqualWithAccuracy(0.0622595250607, samples[18], self.epsilon);
+  XCTAssertEqualWithAccuracy(0.0222768001258, samples[19], self.epsilon);
+  XCTAssertEqualWithAccuracy(0.0357404537499, samples[20], self.epsilon);
+  XCTAssertEqualWithAccuracy(0.057009421289, samples[21], self.epsilon);
+  XCTAssertEqualWithAccuracy(0.0400415882468, samples[22], self.epsilon);
+  XCTAssertEqualWithAccuracy(0.0622595250607, samples[23], self.epsilon);
+  XCTAssertEqualWithAccuracy(0.0222768001258, samples[24], self.epsilon);
   XCTAssertEqualWithAccuracy(0, samples[25], self.epsilon);
 
   [self playSamples: harness.dryBuffer() count: harness.bufferFrameCount()];
@@ -405,8 +405,8 @@ static LiveAttenuationResult renderLiveAttenuationChange(const std::string& path
 
   [self dumpSamples: samples];
 
-  XCTAssertEqualWithAccuracy(0.00517153739929, samples[0], self.epsilon);
-  XCTAssertEqualWithAccuracy(0.00408574938774, samples[1], self.epsilon);
+  XCTAssertEqualWithAccuracy(0.0051931058988, samples[0], self.epsilon);
+  XCTAssertEqualWithAccuracy(0.00408858247101, samples[1], self.epsilon);
 
   [self playSamples: harness.dryBuffer() count: harness.bufferFrameCount()];
 }
@@ -713,9 +713,9 @@ static LiveAttenuationResult renderLiveAttenuationChange(const std::string& path
 
   [self dumpSamples: samples];
 
-  XCTAssertEqualWithAccuracy(0.0077210739255, samples[0], self.epsilon);
-  XCTAssertEqualWithAccuracy(0.0180191509426, samples[1], self.epsilon);
-  XCTAssertEqualWithAccuracy(-0.00608586613089, samples[2], self.epsilon);
+  XCTAssertEqualWithAccuracy(0.00772107765079, samples[0], self.epsilon);
+  XCTAssertEqualWithAccuracy(0.0180462189019, samples[1], self.epsilon);
+  XCTAssertEqualWithAccuracy(-0.00612594746053, samples[2], self.epsilon);
 
   [self playSamples: harness.dryBuffer() count: harness.bufferFrameCount()];
 }
@@ -758,16 +758,16 @@ static LiveAttenuationResult renderLiveAttenuationChange(const std::string& path
 
   [self dumpSamples: samples];
 
-  XCTAssertEqualWithAccuracy(-0.0554793961346, samples[0], self.epsilon);
+  XCTAssertEqualWithAccuracy(-0.0554794035852, samples[0], self.epsilon);
   XCTAssertEqualWithAccuracy(0.126930549741, samples[1], self.epsilon);
   XCTAssertEqualWithAccuracy(0.0246479455382, samples[2], self.epsilon);
-  XCTAssertEqualWithAccuracy(0.0984174758196, samples[3], self.epsilon);
-  XCTAssertEqualWithAccuracy(0.0685465484858, samples[4], self.epsilon);
-  XCTAssertEqualWithAccuracy(0.0166884623468, samples[5], self.epsilon);
-  XCTAssertEqualWithAccuracy(-0.0703464001417, samples[6], self.epsilon);
-  XCTAssertEqualWithAccuracy(-0.0671280100942, samples[7], self.epsilon);
-  XCTAssertEqualWithAccuracy(-0.0533721409738, samples[8], self.epsilon);
-  XCTAssertEqualWithAccuracy(0.014320326969, samples[9], self.epsilon);
+  XCTAssertEqualWithAccuracy(0.0984174832702, samples[3], self.epsilon);
+  XCTAssertEqualWithAccuracy(0.0685465559363, samples[4], self.epsilon);
+  XCTAssertEqualWithAccuracy(0.0166941061616, samples[5], self.epsilon);
+  XCTAssertEqualWithAccuracy(-0.0703993216157, samples[6], self.epsilon);
+  XCTAssertEqualWithAccuracy(-0.0672063976526, samples[7], self.epsilon);
+  XCTAssertEqualWithAccuracy(-0.0534566864371, samples[8], self.epsilon);
+  XCTAssertEqualWithAccuracy(0.0144085707143, samples[9], self.epsilon);
 
   [self playSamples: harness.dryBuffer() count: harness.bufferFrameCount()];
 }
@@ -834,12 +834,12 @@ static LiveAttenuationResult renderLiveAttenuationChange(const std::string& path
 
   [self dumpSamples: samples];
 
-  XCTAssertEqualWithAccuracy(0.0714756250381, samples[0], self.epsilon);
-  XCTAssertEqualWithAccuracy(0.00960282795131, samples[1], self.epsilon);
-  XCTAssertEqualWithAccuracy(0.0128514887765, samples[2], self.epsilon);
-  XCTAssertEqualWithAccuracy(-0.00216950988397, samples[3], self.epsilon);
-  XCTAssertEqualWithAccuracy(0.0715575516224, samples[4], self.epsilon);
-  XCTAssertEqualWithAccuracy(0.00186231301632, samples[5], self.epsilon);
+  XCTAssertEqualWithAccuracy(0.0715162083507, samples[0], self.epsilon);
+  XCTAssertEqualWithAccuracy(0.00960355065763, samples[1], self.epsilon);
+  XCTAssertEqualWithAccuracy(0.0128453848884, samples[2], self.epsilon);
+  XCTAssertEqualWithAccuracy(-0.00217216461897, samples[3], self.epsilon);
+  XCTAssertEqualWithAccuracy(0.0715978443623, samples[4], self.epsilon);
+  XCTAssertEqualWithAccuracy(0.00186479301192, samples[5], self.epsilon);
   XCTAssertEqualWithAccuracy(0, samples[6], self.epsilon);
 
   [self playSamples: harness.dryBuffer() count: harness.bufferFrameCount()];
@@ -904,12 +904,12 @@ static LiveAttenuationResult renderLiveAttenuationChange(const std::string& path
 
   [self dumpSamples: samples];
 
-  XCTAssertEqualWithAccuracy(0.0795925632119, samples[0], self.epsilon);
-  XCTAssertEqualWithAccuracy(0.0714756250381, samples[1], self.epsilon);
-  XCTAssertEqualWithAccuracy(-0.0200874060392, samples[2], self.epsilon);
-  XCTAssertEqualWithAccuracy(0.065280996263, samples[3], self.epsilon);
-  XCTAssertEqualWithAccuracy(-0.00213840324432, samples[4], self.epsilon);
-  XCTAssertEqualWithAccuracy(0.00306305568665, samples[5], self.epsilon);
+  XCTAssertEqualWithAccuracy(0.0795688405633, samples[0], self.epsilon);
+  XCTAssertEqualWithAccuracy(0.0715162083507, samples[1], self.epsilon);
+  XCTAssertEqualWithAccuracy(-0.0201120264828, samples[2], self.epsilon);
+  XCTAssertEqualWithAccuracy(0.0651464313269, samples[3], self.epsilon);
+  XCTAssertEqualWithAccuracy(-0.00213766936213, samples[4], self.epsilon);
+  XCTAssertEqualWithAccuracy(0.00306355091743, samples[5], self.epsilon);
 
   [self playSamples: harness.dryBuffer() count: harness.bufferFrameCount()];
 }
@@ -1334,10 +1334,10 @@ static LiveAttenuationResult renderLiveAttenuationChange(const std::string& path
 
   [self dumpSamples: samples];
 
-  XCTAssertEqualWithAccuracy(0.00301882298663, samples[0], self.epsilon);
-  XCTAssertEqualWithAccuracy(0.00303458306007, samples[1], self.epsilon);
-  XCTAssertEqualWithAccuracy(0.00210423674434, samples[2], self.epsilon);
-  XCTAssertEqualWithAccuracy(0.00210423674434, samples[3], self.epsilon);
+  XCTAssertEqualWithAccuracy(0.00302508217283, samples[0], self.epsilon);
+  XCTAssertEqualWithAccuracy(0.00304090813734, samples[1], self.epsilon);
+  XCTAssertEqualWithAccuracy(0.00210859952495, samples[2], self.epsilon);
+  XCTAssertEqualWithAccuracy(0.00210859952495, samples[3], self.epsilon);
 
   [self playSamples: harness.dryBuffer() count: harness.bufferFrameCount()];
 }

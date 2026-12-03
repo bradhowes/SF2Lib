@@ -587,9 +587,9 @@ static State::State makeOneSecondStagesState(EnvelopeTests* self) {
   return state;
 }
 
-/// Accuracy for an envelope level reached by summing per-sample increments. `Float` is 32-bit, so tens of thousands of
-/// additions drift by a few 1e-4 (this is so for the stages set up at note-on too).
-static constexpr double summedLevelAccuracy = 1e-3;
+/// Accuracy for an envelope level at the end of a ramp. The envelope works each value out from the start of the ramp
+/// (`Generator::segmentValue`), so the error is a few `Float` ulps whatever the length of the ramp.
+static constexpr double levelAccuracy = 1e-6;
 
 /// @returns the number of samples for a time in timecents, as the envelope works it out
 static int samplesFor(const State::State& state, Float timecents) {
@@ -670,7 +670,7 @@ static int samplesFor(const State::State& state, Float timecents) {
   // The attack still ends at full scale.
   while (gen.activeIndex() == StageIndex::attack) gen.getNextValue();
   XCTAssertEqual(StageIndex::hold, gen.activeIndex());
-  XCTAssertEqualWithAccuracy(1.0, gen.value().val, summedLevelAccuracy);
+  XCTAssertEqualWithAccuracy(1.0, gen.value().val, levelAccuracy);
 }
 
 - (void)testUpdateOfSustainLevelRampsFromCurrentValue {
@@ -684,7 +684,7 @@ static int samplesFor(const State::State& state, Float timecents) {
   gen.configure(state);
   while (gen.activeIndex() != StageIndex::sustain) gen.getNextValue();
   auto first = centibelsToVolumeEnvelope(480);
-  XCTAssertEqualWithAccuracy(first, gen.value().val, summedLevelAccuracy);
+  XCTAssertEqualWithAccuracy(first, gen.value().val, levelAccuracy);
 
   // Lower the sustain level while sustaining: back into the decay stage, from the current value, at the decay rate.
   auto current = gen.value().val;
@@ -701,7 +701,7 @@ static int samplesFor(const State::State& state, Float timecents) {
   XCTAssertEqualWithAccuracy(before - after, 1.0 / oneSecond, 1e-6);
   while (gen.activeIndex() == StageIndex::decay) gen.getNextValue();
   XCTAssertEqual(StageIndex::sustain, gen.activeIndex());
-  XCTAssertEqualWithAccuracy(second, gen.value().val, summedLevelAccuracy);
+  XCTAssertEqualWithAccuracy(second, gen.value().val, levelAccuracy);
 
   // Raise it again: the envelope rises to it at the same rate.
   self.sst.setValue(state, Index::sustainVolumeEnvelope, 240);
@@ -711,7 +711,7 @@ static int samplesFor(const State::State& state, Float timecents) {
   after = gen.getNextValue().val;
   XCTAssertEqualWithAccuracy(after - before, 1.0 / oneSecond, 1e-6);
   while (gen.activeIndex() == StageIndex::decay) gen.getNextValue();
-  XCTAssertEqualWithAccuracy(centibelsToVolumeEnvelope(240), gen.value().val, summedLevelAccuracy);
+  XCTAssertEqualWithAccuracy(centibelsToVolumeEnvelope(240), gen.value().val, levelAccuracy);
 }
 
 - (void)testUpdateDuringReleaseChangesRateButNotAbortedRelease {
@@ -734,7 +734,7 @@ static int samplesFor(const State::State& state, Float timecents) {
   auto quarterSecond = samplesFor(state, -2400);
   XCTAssertEqual(quarterSecond, gen.counter());
   auto before = gen.value().val;
-  XCTAssertEqualWithAccuracy(1.0 - 1000.0 / oneSecond, before, summedLevelAccuracy);
+  XCTAssertEqualWithAccuracy(1.0 - 1000.0 / oneSecond, before, levelAccuracy);
   auto after = gen.getNextValue().val;
   XCTAssertEqualWithAccuracy(before - after, 1.0 / quarterSecond, 1e-6);
 
@@ -775,7 +775,7 @@ static int samplesFor(const State::State& state, Float timecents) {
   auto after = gen.getNextValue().val;
   XCTAssertEqualWithAccuracy(before - after, 1.0 / twoSeconds, 1e-6);
   while (gen.activeIndex() == StageIndex::decay) gen.getNextValue();
-  XCTAssertEqualWithAccuracy(0.5, gen.value().val, summedLevelAccuracy);
+  XCTAssertEqualWithAccuracy(0.5, gen.value().val, levelAccuracy);
 }
 
 /// The generators of one envelope that `checkKeyScalingUpdate` uses
@@ -828,7 +828,7 @@ static void checkKeyScalingUpdate(EnvelopeTests* self, T& gen, const EnvelopeGen
   // Decay: 1000 samples in at 1 s full scale, then scale by key. It carries on from the current value at twice the rate.
   for (int index = 0; index < 999; ++index) gen.getNextValue();
   auto before = gen.value().val;
-  XCTAssertEqualWithAccuracy(1.0 - 1000.0 / oneSecond, before, summedLevelAccuracy);
+  XCTAssertEqualWithAccuracy(1.0 - 1000.0 / oneSecond, before, levelAccuracy);
   self.sst.setValue(state, gens.keyToDecay, 100);
   gen.update(state);
   XCTAssertEqual(StageIndex::decay, gen.activeIndex());
@@ -838,7 +838,7 @@ static void checkKeyScalingUpdate(EnvelopeTests* self, T& gen, const EnvelopeGen
   XCTAssertEqualWithAccuracy(before - after, 1.0 / halfSecond, 1e-6);
   while (gen.activeIndex() == StageIndex::decay) gen.getNextValue();
   XCTAssertEqual(StageIndex::sustain, gen.activeIndex());
-  XCTAssertEqualWithAccuracy(sustainLevel, gen.value().val, summedLevelAccuracy);
+  XCTAssertEqualWithAccuracy(sustainLevel, gen.value().val, levelAccuracy);
 
   // Back at key 60 the scaling has no effect, so changing it there leaves a sounding envelope alone.
   auto key60 = self.contexts->context2.makeState(0, 60, 32);
@@ -871,6 +871,49 @@ static void checkKeyScalingUpdate(EnvelopeTests* self, T& gen, const EnvelopeGen
                                     Index::decayModulatorEnvelope, Index::midiKeyToModulatorEnvelopeDecay,
                                     Index::sustainModulatorEnvelope},
                         500, 0.5);
+}
+
+- (void)testLongDecayEndsOnSustainLevel {
+  // The envelope used to add the increment to the previous value every sample. In 32-bit `Float` that drifted: a decay
+  // of 8000 timecents (about 101.6 s, the longest) ended up to 6.4e-2 (about 6 dB) away from its sustain level, and
+  // even a 1 s decay missed by 7e-4. Each value is now worked out from the start of the stage. Check both ways of
+  // running the envelope, sample by sample and in blocks, which must also agree exactly.
+  using Index = State::State::Index;
+  for (int decay : {0, 3'600, 5'885, 8'000}) { // 1 s, 8 s, 30 s, 101.6 s
+    auto state = self.contexts->context2.makeState(0, 60, 32);
+    for (auto index : {Index::delayVolumeEnvelope, Index::attackVolumeEnvelope, Index::holdVolumeEnvelope}) {
+      self.sst.setValue(state, index, -32'768);
+    }
+    self.sst.setValue(state, Index::decayVolumeEnvelope, decay);
+    self.sst.setValue(state, Index::sustainVolumeEnvelope, 480);
+    auto level = centibelsToVolumeEnvelope(480);
+
+    auto bySample = Volume();
+    bySample.configure(state);
+    size_t samples = 0;
+    while (bySample.activeIndex() != StageIndex::sustain) {
+      bySample.getNextValue();
+      ++samples;
+    }
+    XCTAssertEqualWithAccuracy(level, bySample.value().val, levelAccuracy, @"decay %d", decay);
+    XCTAssertGreaterThan(samples, size_t(0.3 * samplesFor(state, decay)), @"decay %d", decay);
+
+    auto byBlock = Volume();
+    byBlock.configure(state);
+    constexpr size_t blockSize = 64;
+    Float values[blockSize];
+    StageIndex stages[blockSize];
+    size_t blockSamples = 0;
+    Float last = 0_F;
+    while (blockSamples < samples) {
+      auto count = std::min(blockSize, samples - blockSamples);
+      byBlock.fillBlock(values, stages, count);
+      blockSamples += count;
+      last = values[count - 1];
+    }
+    XCTAssertEqual(StageIndex::sustain, byBlock.activeIndex(), @"decay %d", decay);
+    XCTAssertEqual(bySample.value().val, last, @"decay %d", decay);
+  }
 }
 
 @end

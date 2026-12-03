@@ -210,13 +210,14 @@ protected:
    */
   [[gnu::always_inline]] Float getNextValue() noexcept {
     if (!checkForNextStage()) return 0_F;
+    auto ramped = segmentValue(segmentLength_ - counter_ + 1);
     if (convexAttack_ && stageIndex_ == StageIndex::attack) {
       // The stage ramps the attack *progress* linearly; the envelope value follows the convex curve. Because `value_`
       // holds the shaped value, a release during the attack starts from the level actually being heard.
-      attackProgress_ = std::min<Float>(stages_[StageIndex::attack].next(attackProgress_), 1_F);
+      attackProgress_ = std::min<Float>(ramped, 1_F);
       value_ = volumeEnvelopeAttackCurve(attackProgress_);
     } else {
-      value_ = stages_[stageIndex_].next(value_);
+      value_ = ramped;
     }
     if (value_ < 0_F) return stop();
     if (value_ > 1_F) value_ = 1_F;
@@ -259,23 +260,25 @@ protected:
       if (counter_ >= 2) {
         auto run = std::min(size_t(counter_ - 1), count - index);
         auto increment = stages_[stageIndex_].increment();
+        // The position in the segment of the sample before the run (see `segmentValue`)
+        auto position = segmentLength_ - counter_;
         size_t done = 0;
         if (isConvexAttack()) {
-          // Same progress steps as `getNextValue`, without shaping each one.
+          // Same progress values as `getNextValue`, without shaping each one.
           auto progress = attackProgress_;
           for (; done < run; ++done) {
-            progress = std::min<Float>(progress + increment, 1_F);
+            progress = std::min<Float>(segmentValue(position + int(done) + 1), 1_F);
             values[index + done] = progress;
           }
           attackProgress_ = progress;
         } else if (increment == 0_F) {
-          // `value_ + 0` is `value_`, which is already within [0, 1].
+          // `segmentStart_ + 0` is `value_`, which is already within [0, 1].
           std::fill(values + index, values + index + run, value_);
           done = run;
         } else {
           auto value = value_;
           for (; done < run; ++done) {
-            Float next = value + increment;
+            Float next = segmentValue(position + int(done) + 1);
             if (next < 0_F) break;  // `getNextValue` stops the envelope here
             // The run ends before the stage's last sample, so a linear attack should not reach 1 here; the clamp keeps
             // the loop identical to `getNextValue` regardless.
@@ -371,7 +374,28 @@ private:
     stageIndex_ = next;
     if (next != StageIndex::idle) {
       counter_ = stages_[stageIndex_].durationInSamples();
+      startSegment();
     }
+  }
+
+  /**
+   Start a new segment of the current stage from where the envelope is now: the current value (the progress, for the
+   convex attack), with the remaining `counter_` samples to go. Values in the segment are worked out from this start
+   by `segmentValue` instead of by adding the increment to the previous value, so they do not drift (32-bit sums of
+   hundreds of thousands of small increments can miss their target by several dB).
+   */
+  void startSegment() noexcept {
+    segmentStart_ = isConvexAttack() ? attackProgress_ : value_;
+    segmentLength_ = counter_;
+  }
+
+  /**
+   @param position the number of samples into the current segment, 1 for its first sample
+   @returns the ramped value for that sample: progress for the convex attack, otherwise the envelope value (before
+   clamping)
+   */
+  [[gnu::always_inline]] Float segmentValue(int position) const noexcept {
+    return segmentStart_ + stages_[stageIndex_].increment() * Float(position);
   }
 
   /**
@@ -399,6 +423,10 @@ private:
   int counter_{0};
   Float value_{0_F};
   Float attackProgress_{0_F};
+  /// The value (or attack progress) at the start of the current segment. See `startSegment`.
+  Float segmentStart_{0_F};
+  /// `counter_` at the start of the current segment, so `segmentLength_ - counter_` samples of it have been generated
+  int segmentLength_{0};
   Float sustainLevel_{0_F};
   /// Samples for a full-scale decay (1.0 to 0.0), the decay rate used by `applyChangedInputs`
   int decayFullScaleDurationInSamples_{0};

@@ -90,13 +90,12 @@ static std::vector<AUValue> renderRelease(AUAudioFrameCount releaseFrame)
   // `log10` and rounding to whole centibels, the ratio was off by up to 0.58%.
   auto slow = render(1'200);
   auto instant = render(-32'768);
-  // The envelope accumulates the progress in `Float`, one increment of 1/96000 per sample, so do the same here.
-  Float increment = 1_F / Float(2 * 48'000);
-  Float progress = 0_F;
+  // The envelope works out the progress from the position in the attack (it used to add 1/96000 per sample in `Float`,
+  // which drifted), so the exact progress is the reference.
   double largest = 0.0;
   for (size_t index = 0; index < renderFrames; ++index) {
-    progress = std::min<Float>(progress + increment, 1_F);
-    double expected = double(progress) * double(instant[index]);
+    double progress = std::min(double(index + 1) / double(2 * 48'000), 1.0);
+    double expected = progress * double(instant[index]);
     XCTAssertEqualWithAccuracy(double(slow[index]), expected, 1.0e-6 * std::abs(expected) + 1.0e-12, @"frame %zu",
                                index);
     largest = std::max(largest, std::abs(double(instant[index])));

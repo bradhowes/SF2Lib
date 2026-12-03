@@ -949,3 +949,27 @@ The unit coverage of individual classes is good: Bounds, envelopes, LFO, modulat
     - in the decay stage, it continues from the current value at twice the rate and settles at the sustain level;
     - at key 60, where the scaling has no effect, changing it leaves the envelope untouched.
   - `EngineTests/testCCToKeyScalingOfDecayChangesSoundingNote` (end to end): CC 16 -> #40 sent part way through the decay of key 69. It is smooth (`checkSmoothChangeAt`), and by 0.25 s the note sustains at the level of a note started with the CC set (within 0.1%), while the plain note is still decaying. Fails without the volume envelope update in `Voice::channelStateChanged`.
+
+**Follow-up (2026-12-03): envelope values from the stage position, not a running sum. Audio change. `make test-macOS`: 456 tests, 0 failures.**
+- Problem: `Envelope::Generator` added the stage increment to the previous value every sample, in 32-bit `Float`. The rounding errors add up. A standalone simulation of that arithmetic shows how far a decay ends from its sustain level:
+
+  | Decay | Error (normalized) | Error |
+  |---|---|---|
+  | 1 s | about 7e-4 | 0.07 dB |
+  | 8 s | 3.5e-3 to 4.8e-3 | 0.3 to 0.5 dB |
+  | 30 s | 1.5e-2 to 2e-2 | 1.4 to 2 dB |
+  | 101.6 s (8000 timecents) | up to 6.8e-2 | about 6 dB |
+
+  The same drift applied to the attack progress and the release, and on the modulation envelope it became a pitch or filter cutoff error. Snapping the value at the end of a stage was rejected: for long stages that would be a step of up to 6 dB, a click.
+- Fix: each value is the value at the start of the current segment plus the increment times the samples into it (`Generator::segmentValue`). That is one multiply instead of an add, and the samples-into-the-segment count is `segmentLength_ - counter_`, so the loops gain no new counter. A segment starts on every stage entry (`enterStage` -> `startSegment`) and again whenever `applyChangedInputs` changes the rate or counter of the current stage; the aborted release keeps its segment. The convex attack uses the same arithmetic for its progress. In the simulation the error is below 1e-7 for every length. The sample index stays exact in `Float` up to 2^24 samples, more than the longest stage (about 8.8M samples at 96 kHz).
+- `Stage::next` (the running-sum step) is no longer used and was removed. The `Stage` class comment now describes how the value is worked out.
+- Hard-coded sample values regenerated from each test's `dumpSamples` output. Each test was run on its own with `xcrun xctest`, twice, and both dumps were the same. That came to 18 tests and 125 values:
+  - 7 tests in `EngineTests`: channel and key pressure, program change, one voice per key, sostenuto, sustain, `testRolandPianoChordRenderCubic4thOrder`.
+  - 11 in `VoiceTests`.
+  - The largest absolute change is 3.2e-4. Most relative changes are below 1%. The larger ones (9.3% at one sample of `testViolinRenderWithSlowAttackRelease`, 3.2% in `testVoiceRepeatedRenderGeneratesSameOutputRolandPiano`, about 1.7% in cello and harp) are on small samples, 0.003 to 0.01. They are most likely a slight phase shift from corrected modulation envelope pitch or filter values, seen near a zero crossing or where voices partly cancel; this was not traced sample by sample.
+- Tests:
+  - `VolumeAttackTests/testAttackIsLinearInAmplitude` rebuilt its expected progress with the old `Float` running sum. Now it compares against the exact progress `(k + 1) / 96000` in `double`, with the same 1e-6 relative tolerance, so it also checks that the attack does not drift.
+  - The envelope tests added in this session allowed 1e-3 for the drift. Now they use `levelAccuracy = 1e-6`.
+  - New `EnvelopeTests/testLongDecayEndsOnSustainLevel`: decays of 1, 8, 30 and 101.6 s end within 1e-6 of the sustain level. They end identically whether run by `getNextValue` or by `fillBlock` in 64-sample blocks.
+- Performance: Release `RenderPerformanceTests`, run alternately in one session against a build of the previous commit in a temporary worktree. Both builds measured 61 to 63 ms in both tests, so there is no measurable change.
+- **Left over:** the LFOs still add their increment each sample (`LFO::increment`). An error there is a slight drift in LFO phase or rate, not in a level, and the triangle reflects at +/-1 so it cannot run away. It was left alone.

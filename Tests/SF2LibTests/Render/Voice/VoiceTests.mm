@@ -55,21 +55,21 @@ using namespace SF2::Render::Voice::State;
 
   std::cout << std::setprecision(12);
 
-  XCTAssertEqualWithAccuracy(0.0412076897919, samples[0], self.epsilon);
-  XCTAssertEqualWithAccuracy(-0.00826073810458, samples[1], self.epsilon);
-  XCTAssertEqualWithAccuracy(0.0109831169248, samples[2], self.epsilon);
-  XCTAssertEqualWithAccuracy(-0.02078493312, samples[3], self.epsilon);
-  XCTAssertEqualWithAccuracy(0.00500471144915, samples[4], self.epsilon);
-  XCTAssertEqualWithAccuracy(-0.0226046442986, samples[5], self.epsilon);
-  XCTAssertEqualWithAccuracy(0.00470868172124, samples[6], self.epsilon);
-  XCTAssertEqualWithAccuracy(-0.0228950437158, samples[7], self.epsilon);
-  XCTAssertEqualWithAccuracy(0.00430513592437, samples[8], self.epsilon);
-  XCTAssertEqualWithAccuracy(-0.0231818910688, samples[9], self.epsilon);
-  XCTAssertEqualWithAccuracy(0.00418249983341, samples[10], self.epsilon);
-  XCTAssertEqualWithAccuracy(-0.0232191421092, samples[11], self.epsilon);
-  XCTAssertEqualWithAccuracy(0.00418348517269, samples[12], self.epsilon);
-  XCTAssertEqualWithAccuracy(-0.0232071913779, samples[13], self.epsilon);
-  XCTAssertEqualWithAccuracy(5.52437541046e-06, samples[14], self.epsilon);
+  XCTAssertEqualWithAccuracy(0.0412077158689, samples[0], self.epsilon);
+  XCTAssertEqualWithAccuracy(-0.00816250219941, samples[1], self.epsilon);
+  XCTAssertEqualWithAccuracy(0.0109026562423, samples[2], self.epsilon);
+  XCTAssertEqualWithAccuracy(-0.0207519177347, samples[3], self.epsilon);
+  XCTAssertEqualWithAccuracy(0.00488018617034, samples[4], self.epsilon);
+  XCTAssertEqualWithAccuracy(-0.0225872602314, samples[5], self.epsilon);
+  XCTAssertEqualWithAccuracy(0.00458248332143, samples[6], self.epsilon);
+  XCTAssertEqualWithAccuracy(-0.0228808987886, samples[7], self.epsilon);
+  XCTAssertEqualWithAccuracy(0.00417254446074, samples[8], self.epsilon);
+  XCTAssertEqualWithAccuracy(-0.0231730397791, samples[9], self.epsilon);
+  XCTAssertEqualWithAccuracy(0.00404740171507, samples[10], self.epsilon);
+  XCTAssertEqualWithAccuracy(-0.0232111308724, samples[11], self.epsilon);
+  XCTAssertEqualWithAccuracy(0.00404841126874, samples[12], self.epsilon);
+  XCTAssertEqualWithAccuracy(-0.0231988821179, samples[13], self.epsilon);
+  XCTAssertEqualWithAccuracy(5.66141170566e-06, samples[14], self.epsilon);
 
   [self playSamples: harness.dryBuffer() count: harness.duration()];
 }
@@ -146,17 +146,17 @@ using namespace SF2::Render::Voice::State;
   XCTAssertEqual(4 * notes.size(), samples.size());
 
   XCTAssertEqualWithAccuracy(0, samples[0], self.epsilon);
-  XCTAssertEqualWithAccuracy(-0.0239214301109, samples[1], self.epsilon);
-  XCTAssertEqualWithAccuracy(-0.0216789729893, samples[2], self.epsilon);
-  XCTAssertEqualWithAccuracy(0.0200744289905, samples[3], self.epsilon);
+  XCTAssertEqualWithAccuracy(-0.0239214394242, samples[1], self.epsilon);
+  XCTAssertEqualWithAccuracy(-0.0216789841652, samples[2], self.epsilon);
+  XCTAssertEqualWithAccuracy(0.0200794618577, samples[3], self.epsilon);
   XCTAssertEqualWithAccuracy(0, samples[4], self.epsilon);
-  XCTAssertEqualWithAccuracy(-0.0231955740601, samples[5], self.epsilon);
-  XCTAssertEqualWithAccuracy(-0.0218008141965, samples[6], self.epsilon);
-  XCTAssertEqualWithAccuracy(0.00369832618162, samples[7], self.epsilon);
+  XCTAssertEqualWithAccuracy(-0.0231955386698, samples[5], self.epsilon);
+  XCTAssertEqualWithAccuracy(-0.0218007769436, samples[6], self.epsilon);
+  XCTAssertEqualWithAccuracy(0.00369929359294, samples[7], self.epsilon);
   XCTAssertEqualWithAccuracy(0, samples[8], self.epsilon);
-  XCTAssertEqualWithAccuracy(-0.00159663474187, samples[9], self.epsilon);
-  XCTAssertEqualWithAccuracy(-0.0010359849548, samples[10], self.epsilon);
-  XCTAssertEqualWithAccuracy(-0.00311275827698, samples[11], self.epsilon);
+  XCTAssertEqualWithAccuracy(-0.00159661495127, samples[9], self.epsilon);
+  XCTAssertEqualWithAccuracy(-0.00103596458212, samples[10], self.epsilon);
+  XCTAssertEqualWithAccuracy(-0.0031135242898, samples[11], self.epsilon);
 
   [self playSamples: buffer count: sampleCount];
 }
@@ -193,8 +193,8 @@ using namespace SF2::Render::Voice::State;
   XCTAssertEqual(4 * notes.size(), samples.size());
 
   XCTAssertEqualWithAccuracy(0, samples[0], self.epsilon);
-  XCTAssertEqualWithAccuracy(0.00102808861993, samples[1], self.epsilon);
-  XCTAssertEqualWithAccuracy(0.00101266766433, samples[2], self.epsilon);
+  XCTAssertEqualWithAccuracy(0.00103237584699, samples[1], self.epsilon);
+  XCTAssertEqualWithAccuracy(0.00101689063013, samples[2], self.epsilon);
   XCTAssertEqualWithAccuracy(0, samples[3], self.epsilon);
 
   [self playSamples: buffer count: sampleCount];
@@ -229,16 +229,16 @@ using namespace SF2::Render::Voice::State;
   [self dumpSamples: samples];
 
   XCTAssertEqualWithAccuracy(0, samples[0], self.epsilon);
-  XCTAssertEqualWithAccuracy(0.00102677568793, samples[1], self.epsilon);
-  XCTAssertEqualWithAccuracy(0.00101253960747, samples[2], self.epsilon);
+  XCTAssertEqualWithAccuracy(0.00103454000782, samples[1], self.epsilon);
+  XCTAssertEqualWithAccuracy(0.00102019624319, samples[2], self.epsilon);
   XCTAssertEqualWithAccuracy(0, samples[3], self.epsilon);
   XCTAssertEqualWithAccuracy(0, samples[4], self.epsilon);
-  XCTAssertEqualWithAccuracy(0.0043014921248, samples[5], self.epsilon);
-  XCTAssertEqualWithAccuracy(0.00432835984975, samples[6], self.epsilon);
+  XCTAssertEqualWithAccuracy(0.00433401949704, samples[5], self.epsilon);
+  XCTAssertEqualWithAccuracy(0.00436109025031, samples[6], self.epsilon);
   XCTAssertEqualWithAccuracy(0, samples[7], self.epsilon);
   XCTAssertEqualWithAccuracy(0, samples[8], self.epsilon);
-  XCTAssertEqualWithAccuracy(0.00851934589446, samples[9], self.epsilon);
-  XCTAssertEqualWithAccuracy(0.00848011579365, samples[10], self.epsilon);
+  XCTAssertEqualWithAccuracy(0.00858376827091, samples[9], self.epsilon);
+  XCTAssertEqualWithAccuracy(0.00854424200952, samples[10], self.epsilon);
   XCTAssertEqualWithAccuracy(0, samples[11], self.epsilon);
 
   [self playSamples: buffer count: sampleCount];
@@ -316,15 +316,15 @@ using namespace SF2::Render::Voice::State;
   [self dumpSamples: samples];
 
   XCTAssertEqualWithAccuracy(0, samples[0], self.epsilon);
-  XCTAssertEqualWithAccuracy(-0.0101937856525, samples[1], self.epsilon);
-  XCTAssertEqualWithAccuracy(-0.00938042998314, samples[2], self.epsilon);
-  XCTAssertEqualWithAccuracy(-0.00850624404848, samples[3], self.epsilon);
-  XCTAssertEqualWithAccuracy(-0.0022138892673, samples[4], self.epsilon);
+  XCTAssertEqualWithAccuracy(-0.0101604787633, samples[1], self.epsilon);
+  XCTAssertEqualWithAccuracy(-0.00933800172061, samples[2], self.epsilon);
+  XCTAssertEqualWithAccuracy(-0.00845691561699, samples[3], self.epsilon);
+  XCTAssertEqualWithAccuracy(-0.00221575144678, samples[4], self.epsilon);
   XCTAssertEqualWithAccuracy(0, samples[5], self.epsilon);
-  XCTAssertEqualWithAccuracy(-0.0193299800158, samples[6], self.epsilon);
-  XCTAssertEqualWithAccuracy(-0.0195001643151, samples[7], self.epsilon);
-  XCTAssertEqualWithAccuracy(-0.019759953022, samples[8], self.epsilon);
-  XCTAssertEqualWithAccuracy(0.000484170857817, samples[9], self.epsilon);
+  XCTAssertEqualWithAccuracy(-0.0194043908268, samples[6], self.epsilon);
+  XCTAssertEqualWithAccuracy(-0.0195864904672, samples[7], self.epsilon);
+  XCTAssertEqualWithAccuracy(-0.0198498405516, samples[8], self.epsilon);
+  XCTAssertEqualWithAccuracy(0.000492343911901, samples[9], self.epsilon);
 
   [self playSamples: buffer count: sampleCount];
 }
@@ -356,17 +356,17 @@ using namespace SF2::Render::Voice::State;
   [self dumpSamples: samples];
 
   XCTAssertEqualWithAccuracy(0, samples[0], self.epsilon);
-  XCTAssertEqualWithAccuracy(0.0193138457835, samples[1], self.epsilon);
-  XCTAssertEqualWithAccuracy(0.020452124998, samples[2], self.epsilon);
-  XCTAssertEqualWithAccuracy(1.99471032829e-05, samples[3], self.epsilon);
+  XCTAssertEqualWithAccuracy(0.0193674303591, samples[1], self.epsilon);
+  XCTAssertEqualWithAccuracy(0.0205088723451, samples[2], self.epsilon);
+  XCTAssertEqualWithAccuracy(1.98221478058e-05, samples[3], self.epsilon);
   XCTAssertEqualWithAccuracy(0, samples[4], self.epsilon);
-  XCTAssertEqualWithAccuracy(0.0276768337935, samples[5], self.epsilon);
-  XCTAssertEqualWithAccuracy(0.0290124192834, samples[6], self.epsilon);
-  XCTAssertEqualWithAccuracy(4.76862333016e-05, samples[7], self.epsilon);
+  XCTAssertEqualWithAccuracy(0.0277536213398, samples[5], self.epsilon);
+  XCTAssertEqualWithAccuracy(0.0290929190814, samples[6], self.epsilon);
+  XCTAssertEqualWithAccuracy(4.73874970339e-05, samples[7], self.epsilon);
   XCTAssertEqualWithAccuracy(0, samples[8], self.epsilon);
-  XCTAssertEqualWithAccuracy(0.0344964675605, samples[9], self.epsilon);
-  XCTAssertEqualWithAccuracy(0.0345384404063, samples[10], self.epsilon);
-  XCTAssertEqualWithAccuracy(1.31382730615e-05, samples[11], self.epsilon);
+  XCTAssertEqualWithAccuracy(0.0345921739936, samples[9], self.epsilon);
+  XCTAssertEqualWithAccuracy(0.034634269774, samples[10], self.epsilon);
+  XCTAssertEqualWithAccuracy(1.3055967429e-05, samples[11], self.epsilon);
 
   [self playSamples: buffer count: sampleCount];
 }
@@ -404,17 +404,17 @@ using namespace SF2::Render::Voice::State;
   [self dumpSamples: samples];
 
   XCTAssertEqualWithAccuracy(0, samples[0], self.epsilon);
-  XCTAssertEqualWithAccuracy(-0.00691365031525, samples[1], self.epsilon);
-  XCTAssertEqualWithAccuracy(-0.00827215705067, samples[2], self.epsilon);
-  XCTAssertEqualWithAccuracy(-0.000835921440739, samples[3], self.epsilon);
+  XCTAssertEqualWithAccuracy(-0.00696591567248, samples[1], self.epsilon);
+  XCTAssertEqualWithAccuracy(-0.00833469443023, samples[2], self.epsilon);
+  XCTAssertEqualWithAccuracy(-0.000841104309075, samples[3], self.epsilon);
   XCTAssertEqualWithAccuracy(0, samples[4], self.epsilon);
-  XCTAssertEqualWithAccuracy(-0.00268782768399, samples[5], self.epsilon);
-  XCTAssertEqualWithAccuracy(-0.00561305042356, samples[6], self.epsilon);
-  XCTAssertEqualWithAccuracy(-0.00641620764509, samples[7], self.epsilon);
+  XCTAssertEqualWithAccuracy(-0.00270814681426, samples[5], self.epsilon);
+  XCTAssertEqualWithAccuracy(-0.00565548473969, samples[6], self.epsilon);
+  XCTAssertEqualWithAccuracy(-0.00645599002019, samples[7], self.epsilon);
   XCTAssertEqualWithAccuracy(0, samples[8], self.epsilon);
-  XCTAssertEqualWithAccuracy(-0.0125655308366, samples[9], self.epsilon);
-  XCTAssertEqualWithAccuracy(-0.013172596693, samples[10], self.epsilon);
-  XCTAssertEqualWithAccuracy(-0.0127477589995, samples[11], self.epsilon);
+  XCTAssertEqualWithAccuracy(-0.0126605220139, samples[9], self.epsilon);
+  XCTAssertEqualWithAccuracy(-0.013272180222, samples[10], self.epsilon);
+  XCTAssertEqualWithAccuracy(-0.0128267984837, samples[11], self.epsilon);
 
   [self playSamples: buffer count: sampleCount];
 }
@@ -457,16 +457,16 @@ using namespace SF2::Render::Voice::State;
 
   [self dumpSamples: samples];
   XCTAssertEqualWithAccuracy(0, samples[0], self.epsilon);
-  XCTAssertEqualWithAccuracy(-0.00597487669438, samples[1], self.epsilon);
-  XCTAssertEqualWithAccuracy(-0.0063710315153, samples[2], self.epsilon);
+  XCTAssertEqualWithAccuracy(-0.00599074969068, samples[1], self.epsilon);
+  XCTAssertEqualWithAccuracy(-0.00641427468508, samples[2], self.epsilon);
   XCTAssertEqualWithAccuracy(0, samples[3], self.epsilon);
   XCTAssertEqualWithAccuracy(0, samples[4], self.epsilon);
-  XCTAssertEqualWithAccuracy(-0.010539630428, samples[5], self.epsilon);
-  XCTAssertEqualWithAccuracy(-0.00844661239535, samples[6], self.epsilon);
+  XCTAssertEqualWithAccuracy(-0.0103777376935, samples[5], self.epsilon);
+  XCTAssertEqualWithAccuracy(-0.00836076121777, samples[6], self.epsilon);
   XCTAssertEqualWithAccuracy(0, samples[7], self.epsilon);
   XCTAssertEqualWithAccuracy(0, samples[8], self.epsilon);
-  XCTAssertEqualWithAccuracy(-0.00851708650589, samples[9], self.epsilon);
-  XCTAssertEqualWithAccuracy(-0.00336596136913, samples[10], self.epsilon);
+  XCTAssertEqualWithAccuracy(-0.00819536671042, samples[9], self.epsilon);
+  XCTAssertEqualWithAccuracy(-0.00305257411674, samples[10], self.epsilon);
   XCTAssertEqualWithAccuracy(0, samples[11], self.epsilon);
 
   [self playSamples: buffer count: sampleCount];
@@ -510,8 +510,8 @@ using namespace SF2::Render::Voice::State;
   [self dumpSamples: samples];
 
   XCTAssertEqualWithAccuracy(0, samples[0], self.epsilon);
-  XCTAssertEqualWithAccuracy(-0.0486812926829, samples[1], self.epsilon);
-  XCTAssertEqualWithAccuracy(-0.048487406224, samples[2], self.epsilon);
+  XCTAssertEqualWithAccuracy(-0.0486569851637, samples[1], self.epsilon);
+  XCTAssertEqualWithAccuracy(-0.0484636239707, samples[2], self.epsilon);
   XCTAssertEqualWithAccuracy(0, samples[3], self.epsilon);
 
   [self playSamples: buffer count: sampleCount];
@@ -543,8 +543,8 @@ using namespace SF2::Render::Voice::State;
   [self dumpSamples: samples];
 
   XCTAssertEqualWithAccuracy(0, samples[0], self.epsilon);
-  XCTAssertEqualWithAccuracy(0.0223921108991, samples[1], self.epsilon);
-  XCTAssertEqualWithAccuracy(0.0186592265964, samples[2], self.epsilon);
+  XCTAssertEqualWithAccuracy(0.0222382768989, samples[1], self.epsilon);
+  XCTAssertEqualWithAccuracy(0.0185310393572, samples[2], self.epsilon);
   XCTAssertEqualWithAccuracy(0, samples[3], self.epsilon);
 
   [self playSamples: buffer count: sampleCount];
@@ -576,9 +576,9 @@ using namespace SF2::Render::Voice::State;
   [self dumpSamples: samples];
 
   XCTAssertEqualWithAccuracy(0, samples[0], self.epsilon);
-  XCTAssertEqualWithAccuracy(0.0140967564657, samples[1], self.epsilon);
-  XCTAssertEqualWithAccuracy(0.0149491271004, samples[2], self.epsilon);
-  XCTAssertEqualWithAccuracy(1.51497433762e-05, samples[3], self.epsilon);
+  XCTAssertEqualWithAccuracy(0.0143447853625, samples[1], self.epsilon);
+  XCTAssertEqualWithAccuracy(0.0152121530846, samples[2], self.epsilon);
+  XCTAssertEqualWithAccuracy(1.51938675117e-05, samples[3], self.epsilon);
 
   [self playSamples: buffer count: sampleCount];
 }

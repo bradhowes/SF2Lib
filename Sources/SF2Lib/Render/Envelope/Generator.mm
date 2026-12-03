@@ -235,6 +235,7 @@ Generator::applyChangedInputs(const Inputs& inputs, Float sampleRate) noexcept
     case StageIndex::hold:
       // A counter of 0 moves on to the next stage on the next sample.
       counter_ = std::max(stages_[stageIndex_].durationInSamples() - elapsed, 0);
+      startSegment();
       break;
 
     case StageIndex::attack: {
@@ -243,6 +244,7 @@ Generator::applyChangedInputs(const Inputs& inputs, Float sampleRate) noexcept
       auto progress = convexAttack_ ? attackProgress_ : value_;
       auto duration = Float(stages_[StageIndex::attack].durationInSamples());
       counter_ = std::max(static_cast<int>(std::ceil((1_F - progress) * duration)), 1);
+      startSegment();
       break;
     }
 
@@ -257,16 +259,19 @@ Generator::applyChangedInputs(const Inputs& inputs, Float sampleRate) noexcept
       stages_[StageIndex::decay].setRamp(value_, sustainLevel_, decayFullScaleDurationInSamples_);
       stageIndex_ = StageIndex::decay;
       counter_ = stages_[StageIndex::decay].durationInSamples();
+      startSegment();
       break;
 
     case StageIndex::release:
       if (aborted_) {
-        // Keep the short release of an aborted note (exclusive class, or voices shed to meet the time budget).
+        // Keep the short release of an aborted note (exclusive class, or voices shed to meet the time budget). Its
+        // increment is the same as before, so the current segment carries on.
         stages_[StageIndex::release].setRelease(noteAbortReleaseDurationInSamples_);
       } else {
         // The release falls at a fixed rate (see the class comment), so the full-scale duration is enough samples to
         // reach 0 from any value. The envelope stops when its value goes below 0.
         counter_ = stages_[StageIndex::release].durationInSamples();
+        startSegment();
       }
       break;
 
