@@ -886,3 +886,17 @@ The unit coverage of individual classes is good: Bounds, envelopes, LFO, modulat
   - Envelope stage times and sustain levels, and LFO frequency and delay, are read only in `Voice::start`. A modulator that targets them (e.g. CC 72 release or CC 73 attack) only affects later notes.
   - `ValueProvider::keyPressure` looks up `state.key()`, which follows `forcedMIDIKey` (#46); poly pressure is stored under the physical key, so it should use `eventKey()`.
   - `Engine::doMIDIEvent` passes the key-pressure key byte to `setNotePressure` unchecked; `checkedVectorIndexing` only validates in `CHECKED_VECTOR_INDEXING` builds, so a byte of 128 or more writes past `notePressureValues_`.
+
+**Follow-up (2026-12-03): Polyphonic Key Pressure (gaps 2 and 3 of the ChannelState audit). `make test-macOS`: 439 tests, 0 failures.**
+- Key pressure source (8.2.1 source 10): `Modulator::ValueProvider::keyPressure` looked up `state.key()`, which a zone's forcedMIDIKey (8.1.2 #46) replaces. Pressure is addressed to the key that was played, so it now uses `state.eventKey()`.
+- Untrusted key bytes: `Engine::doMIDIEvent` passed the key byte of a key-pressure message straight to `setNotePressure`, whose `checkedVectorIndexing` only checks in `CHECKED_VECTOR_INDEXING` builds. In release builds a key of 128 or more wrote past `notePressureValues_` into `nrpnValues_`. `ChannelState::setNotePressure` now ignores a key or value above 127 and returns whether the pressure changed. The engine only notifies the voices when it did. `notePressure` returns 0 for a key outside 0-127.
+- New tests:
+  - `EngineTests/testKeyPressureFollowsPlayedKeyWithForcedKey` (end to end): an `SF2Builder` zone with keynum = 69 and a key pressure -> initialAttenuation modulator; key 60 is played. Pressure on 69 leaves the output unchanged; pressure on 60 attenuates it. Fails with the old `key()` lookup.
+  - `EngineTests/testKeyPressureWithInvalidBytesIsIgnored` (end to end): key bytes 200 and 255 and a value byte of 200 change neither the output (also when followed by a CC 7 that makes the voices recompute) nor any key pressure, NRPN value or channel pressure.
+  - `ChannelStateTests/testKeyPressureRejectsInvalidBytes`; `ModulatorTests/testKeyPressureFollowsPlayedKeyNotForcedKey` (State level, through `updateStateMods`). Fails with the old lookup.
+  - `ModulatorTests/testKeyPressureValueProvider` encoded the old behaviour (pressure on the forced key). It now plays key 60 and presses key 60.
+- Test fixture: `ModulatorTests` overrode `setUp`/`tearDown` without calling `super`, so `contexts` was never created. Both now call `super`.
+- **Left over:**
+  - Gap 1 from the audit (envelope and LFO settings read only in `Voice::start`) is still open.
+  - Channel pressure and the note-on/off key and velocity bytes are not checked for values above 127 either. Channel pressure only reaches `ValueTransformer`, which clamps. Note-on keys go to `Preset::find`, and they were not audited here.
+  - `State::Modulator` keeps a reference to its `Entity::Modulator`, so a modulator built from a temporary dangles. Fine for file-backed modulators, but an easy trap in tests.

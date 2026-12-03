@@ -497,8 +497,10 @@ Engine::doMIDIEvent(const AUMIDIEvent& midiEvent) noexcept
     case MIDI::CoreEvent::keyPressure:
       os_log_debug(log_, "doMIDIEvent keyPressure");
       if (midiEvent.length == 3) {
-        channelState_.setNotePressure(midiEvent.data[1], midiEvent.data[2]);
-        notifyActiveVoicesChannelStateChanged_RT();
+        // `setNotePressure` rejects a key or value above 127, so untrusted bytes are never used as an index.
+        if (channelState_.setNotePressure(midiEvent.data[1], midiEvent.data[2])) {
+          notifyActiveVoicesChannelStateChanged_RT();
+        }
       }
       break;
 

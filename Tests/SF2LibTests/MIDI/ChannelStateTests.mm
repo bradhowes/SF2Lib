@@ -84,6 +84,30 @@ using namespace SF2::MIDI;
   for (int key = 0; key < 128; ++key) XCTAssertEqual(121, channel.notePressure(key));
 }
 
+- (void)testKeyPressureRejectsInvalidBytes {
+  ChannelState channel;
+
+  // A change is reported; the same value again is not.
+  XCTAssertTrue(channel.setNotePressure(60, 40));
+  XCTAssertFalse(channel.setNotePressure(60, 40));
+
+  // A key or value above 127 is not a MIDI v1 data byte. Nothing is recorded, and nothing outside the 128 keys is
+  // written (before, a key of 128 or more wrote past the end of the pressure array in unchecked builds).
+  XCTAssertFalse(channel.setNotePressure(60, 128));
+  XCTAssertFalse(channel.setNotePressure(60, 255));
+  XCTAssertEqual(40, channel.notePressure(60));
+  XCTAssertFalse(channel.setNotePressure(128, 1));
+  XCTAssertFalse(channel.setNotePressure(255, 1));
+  XCTAssertFalse(channel.setNotePressure(-1, 1));
+  for (auto index : SF2::Entity::Generator::IndexIterator()) {
+    XCTAssertEqual(0, channel.nrpnValue(index));
+  }
+
+  // Reading a key that is not a MIDI key gives no pressure.
+  XCTAssertEqual(0, channel.notePressure(128));
+  XCTAssertEqual(0, channel.notePressure(-1));
+}
+
 - (void)testChannelPressureValue {
   ChannelState channel;
   XCTAssertEqual(0, channel.channelPressure());

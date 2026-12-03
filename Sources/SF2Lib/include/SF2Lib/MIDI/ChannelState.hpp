@@ -37,20 +37,27 @@ public:
    Set the pressure for a given note. This should only apply for an actively-playing note, and not a new one which
    should use the velocity component.
 
+   A key or value above 127 is not a MIDI v1 Polyphonic Key Pressure message: it is ignored and `false` is returned.
+
    @param key the key (note) to set
    @param value the pressure value to record
+   @returns `true` if valid and the pressure for the key changed
    */
-  void setNotePressure(int key, uint8_t value) noexcept {
-    DSPHeaders::checkedVectorIndexing(notePressureValues_, key) = value;
+  bool setNotePressure(int key, uint8_t value) noexcept {
+    if (!isValidKey(key) || value > 127) return false;
+    auto& entry{notePressureValues_[size_t(key)]};
+    if (entry == value) return false;
+    entry = value;
+    return true;
   }
 
   /**
    Get the pressure for a given key.
 
    @param key the key to get
-   @returns the current pressure value for a key
+   @returns the current pressure value for a key, or 0 if the key is not a MIDI key
    */
-  uint8_t notePressure(int key) const noexcept { return DSPHeaders::checkedVectorIndexing(notePressureValues_, key); }
+  uint8_t notePressure(int key) const noexcept { return isValidKey(key) ? notePressureValues_[size_t(key)] : 0; }
 
   /**
    Set the channel pressure.
@@ -154,6 +161,9 @@ public:
 private:
   using ContinuousControllerValues = DSPHeaders::EnumIndexableValueArray<uint8_t, ControlChange, 128>;
   using NotePressureValues = std::array<uint8_t, Note::Max + 1>;
+
+  /// @returns true if `key` is a MIDI key and so a valid index into `notePressureValues_`
+  static bool isValidKey(int key) noexcept { return key >= 0 && key <= Note::Max; }
 
   /// Track SF2 NRPN selection and apply Data Entry values to it. @returns true if an NRPN value changed.
   bool decodeNRPN(MIDI::ControlChange cc, uint8_t value) noexcept;

@@ -31,12 +31,15 @@ static double relativeAccuracy(double expected) { return std::abs(expected) * 1.
 @synthesize state;
 
 - (void)setUp {
+  [super setUp]; // creates `contexts`
   self.epsilon = PresetTestContextBase::epsilonValue();
   self.channelState = new MIDI::ChannelState();
   self.state = new State::State(44100.0);
 }
 
-- (void)tearDown {}
+- (void)tearDown {
+  [super tearDown];
+}
 
 - (void)testKeyVelocityToInitialAttenuation {
   const Entity::Modulator::Modulator& config{Entity::Modulator::Modulator::defaults[0]};
@@ -228,14 +231,42 @@ static double relativeAccuracy(double expected) { return std::abs(expected) * 1.
 }
 
 - (void)testKeyPressureValueProvider {
+  auto state{self.contexts->context0.makeState(0, 60, 100)};
   auto src = Source(Source::GeneralIndex::keyPressure);
   State::Modulator mod{Modulator(src, Index::sustainVolumeEnvelope, 3.0, Source(), Transformer())};
-  XCTAssertEqualWithAccuracy(0.0, mod.value(*self.state, *self.channelState), self.epsilon);
-  self.sst.setValue(*self.state, Index::forcedMIDIKey, 100);
-  self.channelState->setNotePressure(100, 64);
-  XCTAssertEqualWithAccuracy(1.5, mod.value(*self.state, *self.channelState), self.epsilon);
+  XCTAssertEqualWithAccuracy(0.0, mod.value(state, *self.channelState), self.epsilon);
+  self.channelState->setNotePressure(60, 64);
+  XCTAssertEqualWithAccuracy(1.5, mod.value(state, *self.channelState), self.epsilon);
+  self.channelState->setNotePressure(60, 127);
+  XCTAssertEqualWithAccuracy(2.9765625, mod.value(state, *self.channelState), self.epsilon);
+}
+
+- (void)testKeyPressureFollowsPlayedKeyNotForcedKey {
+  // Polyphonic Key Pressure is addressed to the key that was played. A zone's forcedMIDIKey (8.1.2 #46) changes the key
+  // used for DSP, but must not change which key's pressure a voice follows. This used to read the forced key.
+  //
+  // `State::Modulator` keeps a reference to its configuration, so it must outlive `state`.
+  const Modulator config{Source(Source::GeneralIndex::keyPressure), Index::chorusEffectSend, 1000, Source(),
+                         Transformer()};
+  auto state{self.contexts->context0.makeState(0, 60, 100)};
+  self.sst.setValue(state, Index::forcedMIDIKey, 100);
+  XCTAssertEqual(100, state.key());
+  XCTAssertEqual(60, state.eventKey());
+
+  self.sst.addModulator(state, config);
+  state.updateStateMods(*self.channelState);
+  auto unpressed = state.modulated(Index::chorusEffectSend);
+
+  // Pressure on the forced key has no effect.
   self.channelState->setNotePressure(100, 127);
-  XCTAssertEqualWithAccuracy(2.9765625, mod.value(*self.state, *self.channelState), self.epsilon);
+  state.updateStateMods(*self.channelState);
+  XCTAssertEqualWithAccuracy(unpressed, state.modulated(Index::chorusEffectSend), self.epsilon);
+
+  // Pressure on the played key does.
+  self.channelState->setNotePressure(60, 127);
+  state.updateStateMods(*self.channelState);
+  XCTAssertEqualWithAccuracy(unpressed + 1000.0 * 127.0 / 128.0, state.modulated(Index::chorusEffectSend),
+                             self.epsilon);
 }
 
 @end

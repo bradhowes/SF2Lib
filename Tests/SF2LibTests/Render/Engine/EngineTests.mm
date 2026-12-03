@@ -1847,6 +1847,74 @@ static LiveAttenuationResult renderLiveAttenuationChange(const std::string& path
   XCTAssertTrue(render({}, {bankSelect}) == plain);
 }
 
+- (void)testKeyPressureFollowsPlayedKeyWithForcedKey
+{
+  // Polyphonic Key Pressure is addressed to the key that was played. With forcedMIDIKey (8.1.2 #46) the voice's DSP key
+  // differs from the key played, and the voice must still follow the pressure of the played key. This used to read the
+  // pressure of the forced key.
+  auto builder = SF2Builder::minimal();
+  builder.igen.insert(builder.igen.begin(), {SF2Builder::Gen{46, 69}}); // keynum = 69
+  builder.ibag[1].generatorIndex += 1;
+  // Source 10 (key pressure, unipolar, positive, linear) -> initialAttenuation (#48), 200 cB at full pressure.
+  builder.imod.insert(builder.imod.begin(), {SF2Builder::Mod{10, 48, 200, 0, 0}});
+  builder.ibag[1].modulatorIndex += 1;
+  auto path = std::string(NSTemporaryDirectory().UTF8String) + "SF2LibForcedKeyPressure.sf2";
+  builder.writeTo(path);
+
+  using Bytes = std::array<uint8_t, 3>;
+  auto render = [&path](std::vector<Bytes> after) {
+    auto harness{TestEngineHarness{48000.0}};
+    XCTAssertEqual(harness.load(path, 0), IO::File::LoadResponse::ok);
+    auto mixer{harness.createMixer(0.25)};
+    harness.sendNoteOn(60, 127);
+    for (const auto& bytes : after) harness.sendRaw(bytes);
+    harness.renderToEnd(mixer);
+    const AUValue* data = harness.dryBuffer().floatChannelData[0];
+    return std::vector<AUValue>(data, data + harness.bufferFrameCount());
+  };
+
+  auto plain = render({});
+  XCTAssertGreaterThan(rms(plain, 0, plain.size()), 0.01);
+
+  // Pressure on the forced key does nothing; pressure on the played key attenuates the note.
+  XCTAssertTrue(render({{0xA0, 69, 127}}) == plain);
+  auto pressed = render({{0xA0, 60, 127}});
+  XCTAssertLessThan(rms(pressed, 0, pressed.size()), rms(plain, 0, plain.size()) * 0.5);
+}
+
+- (void)testKeyPressureWithInvalidBytesIsIgnored
+{
+  // A Polyphonic Key Pressure message with a key or value byte above 127 is not valid MIDI v1. It must not change the
+  // channel state or the output. Before, the key byte was used unchecked as an index, so a key of 128 or more wrote
+  // past the end of the pressure array in unchecked builds.
+  using Bytes = std::array<uint8_t, 3>;
+  const Bytes badKey{0xA0, 200, 100};
+  const Bytes worseKey{0xA0, 255, 127};
+  const Bytes badValue{0xA0, 60, 200};
+  const Bytes volume{0xB0, 7, 40}; // makes the voices recompute their modulators after the bad messages
+
+  const auto path = self.contexts->context0.path();
+  auto render = [&path](std::vector<Bytes> after) {
+    auto harness{TestEngineHarness{}};
+    harness.load(path, 0);
+    auto mixer{harness.createMixer(0.25)};
+    harness.sendNoteOn(60, 100);
+    for (const auto& bytes : after) harness.sendRaw(bytes);
+    harness.renderToEnd(mixer);
+
+    const auto& channelState{harness.engine().channelState()};
+    for (int key = 0; key <= MIDI::Note::Max; ++key) XCTAssertEqual(0, channelState.notePressure(key));
+    for (auto index : Entity::Generator::IndexIterator()) XCTAssertEqual(0, channelState.nrpnValue(index));
+    XCTAssertEqual(0, channelState.channelPressure());
+
+    const AUValue* data = harness.dryBuffer().floatChannelData[0];
+    return std::vector<AUValue>(data, data + harness.bufferFrameCount());
+  };
+
+  XCTAssertTrue(render({badKey, worseKey, badValue}) == render({}));
+  XCTAssertTrue(render({badKey, worseKey, badValue, volume}) == render({volume}));
+}
+
 - (void)testShortLoopAtHighPitchKeepsLooping
 {
   // §3.3: a loop shorter than the per-sample increment used to be wrapped by a single subtraction, so the play position

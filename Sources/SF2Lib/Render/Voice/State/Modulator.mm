@@ -25,7 +25,9 @@ int Modulator::ValueProvider::noteOnVelocity(const State& state, const MIDI::Cha
 }
 
 int Modulator::ValueProvider::keyPressure(const State& state, const MIDI::ChannelState& channelState) const noexcept {
-  return channelState.notePressure(state.key());
+  // Polyphonic Key Pressure is addressed to the key that was played, so use the event key and not `key()`, which a
+  // zone's forcedMIDIKey (SF2.01 8.1.2 #46) can replace.
+  return channelState.notePressure(state.eventKey());
 }
 
 int Modulator::ValueProvider::channelPressure(const State&, const MIDI::ChannelState& channelState) const noexcept {
