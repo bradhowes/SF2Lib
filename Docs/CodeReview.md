@@ -900,3 +900,17 @@ The unit coverage of individual classes is good: Bounds, envelopes, LFO, modulat
   - Gap 1 from the audit (envelope and LFO settings read only in `Voice::start`) is still open.
   - Channel pressure and the note-on/off key and velocity bytes are not checked for values above 127 either. Channel pressure only reaches `ValueTransformer`, which clamps. Note-on keys go to `Preset::find`, and they were not audited here.
   - `State::Modulator` keeps a reference to its `Entity::Modulator`, so a modulator built from a temporary dangles. Fine for file-backed modulators, but an easy trap in tests.
+
+**Follow-up (2026-12-03): channel voice data bytes above 127. `make test-macOS`: 440 tests, 0 failures.**
+- `Engine::doMIDIEvent` now drops a channel voice message (note off/on, key pressure, CC, program change, channel pressure, pitch bend) if one of its data bytes is above 127. In MIDI 1.0 that is a status byte, so the message is malformed. The check is made once, in the new `hasValidChannelDataBytes`. Only the data bytes the message defines are checked (one for program change and channel pressure, two for the rest), so a 2-byte message padded to 3 bytes is still accepted whatever the padding byte. System messages (SysEx, reset) are not affected.
+- What it fixes. Before, the bytes were used as is:
+  - A zone with no key or velocity range accepts 0-255 (`Zone::all`), so a note-on with key 200 or velocity 200 started a voice, with keyed pitch and modulators driven by that value.
+  - Program change 200 stopped every voice and left the engine with no active preset (`activePresetName()` was empty).
+  - Pitch bend and channel pressure used the bad values; `ValueTransformer` clamps, so these were wrong values rather than memory errors.
+- The checks added earlier in `ChannelState::setContinuousControllerValue` and `setNotePressure` stay, since `ChannelState` can be used without the engine.
+- New `EngineTests/testChannelMessagesWithInvalidDataBytesAreIgnored` (end to end through `doMIDIEvent`):
+  - With `SF2Builder::minimal()` (no key or velocity range), note-ons with key 200, key 0x80 or velocity 200 start nothing; a valid one does.
+  - Bad note-off, note-on-as-note-off, channel pressure and pitch bend messages leave the output and channel state unchanged. The same messages with valid bytes change the output.
+  - Program change 200 neither stops the sounding note nor changes the preset. `C0 17 80` (a padding byte above 127) still changes it.
+  - With the check disabled, every one of these assertions except the valid-byte controls fails.
+- **Left over:** zone key and velocity ranges from the file are bytes (0-255) and are not limited to 0-127. With MIDI input now limited to 0-127, the extra range is unreachable, so this was left alone.

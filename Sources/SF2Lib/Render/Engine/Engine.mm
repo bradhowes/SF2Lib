@@ -1,5 +1,6 @@
 // Copyright © 2022, 2025 Brad Howes. All rights reserved.
 
+#include <algorithm>
 #include <cstdint>
 #include <cstring>
 #include <vector>
@@ -455,6 +456,44 @@ Engine::stopPublishingActiveVoiceCount() noexcept
   dispatch_sync(activeVoiceCountQueue_, ^{ publishActiveVoiceCount(); });
 }
 
+namespace {
+
+/**
+ In MIDI 1.0 the data bytes of a channel voice message are 7-bit; a byte with the high bit set is a status byte, so a
+ message containing one is malformed. Only the data bytes the message defines are checked: program change and
+ channel pressure have one, the others two. Bytes beyond those (e.g. padding to 3 bytes) are not used.
+
+ @param event the message type
+ @param midiEvent the message
+ @returns false if the event is a channel voice message with a data byte above 127
+ */
+bool hasValidChannelDataBytes(SF2::MIDI::CoreEvent event, const AUMIDIEvent& midiEvent) noexcept {
+  using SF2::MIDI::CoreEvent;
+  int dataByteCount;
+  switch (event) {
+    case CoreEvent::noteOff:
+    case CoreEvent::noteOn:
+    case CoreEvent::keyPressure:
+    case CoreEvent::controlChange:
+    case CoreEvent::pitchBend:
+      dataByteCount = 2;
+      break;
+    case CoreEvent::programChange:
+    case CoreEvent::channelPressure:
+      dataByteCount = 1;
+      break;
+    default:
+      return true;
+  }
+  auto last = std::min<int>(midiEvent.length - 1, dataByteCount);
+  for (int index = 1; index <= last; ++index) {
+    if (midiEvent.data[index] > 0x7F) return false;
+  }
+  return true;
+}
+
+} // namespace
+
 void
 Engine::doMIDIEvent(const AUMIDIEvent& midiEvent) noexcept
 {
@@ -473,6 +512,12 @@ Engine::doMIDIEvent(const AUMIDIEvent& midiEvent) noexcept
   auto event = MIDI::CoreEvent(midiEvent.data[0] < DSPHeaders::valueOf(MIDI::CoreEvent::systemExclusive)
                                ? (midiEvent.data[0] & DSPHeaders::valueOf(MIDI::CoreEvent::systemExclusive))
                                : midiEvent.data[0]);
+
+  if (!hasValidChannelDataBytes(event, midiEvent)) {
+    os_log_debug(log_, "doMIDIEvent END - data byte above 127");
+    return;
+  }
+
   switch (event) {
     case MIDI::CoreEvent::noteOff:
       os_log_debug(log_, "doMIDIEvent noteOff");

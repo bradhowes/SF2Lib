@@ -1882,6 +1882,77 @@ static LiveAttenuationResult renderLiveAttenuationChange(const std::string& path
   XCTAssertLessThan(rms(pressed, 0, pressed.size()), rms(plain, 0, plain.size()) * 0.5);
 }
 
+- (void)testChannelMessagesWithInvalidDataBytesAreIgnored
+{
+  // MIDI 1.0 channel voice data bytes are 7-bit. A message with a data byte above 127 is malformed and must be ignored
+  // as a whole. Before, the bytes were used as is: a zone with no key or velocity range accepts 0-255 (`Zone::all`),
+  // so a note-on with key 200 started a voice, and pitch bend, channel pressure and program change used the bad value.
+  using Bytes = std::array<uint8_t, 3>;
+  const auto path = self.contexts->context0.path();
+  auto render = [&path](std::vector<Bytes> after, bool expectRestingState) {
+    auto harness{TestEngineHarness{48000.0}};
+    harness.load(path, 0);
+    auto mixer{harness.createMixer(0.25)};
+    harness.sendNoteOn(60, 100);
+    for (const auto& bytes : after) harness.sendRaw(bytes);
+    harness.renderToEnd(mixer);
+
+    if (expectRestingState) {
+      const auto& channelState{harness.engine().channelState()};
+      XCTAssertEqual(0, channelState.channelPressure());
+      XCTAssertEqual((MIDI::ChannelState::maxPitchWheelValue + 1) / 2, channelState.pitchWheelValue());
+    }
+
+    const AUValue* data = harness.dryBuffer().floatChannelData[0];
+    return std::vector<AUValue>(data, data + harness.bufferFrameCount());
+  };
+
+  // Note-on with a bad key or velocity starts nothing. The minimal file's zone has no key or velocity range, so it
+  // accepts any key and velocity byte (the preset in `path` has explicit ranges that already exclude them).
+  auto minimalPath = std::string(NSTemporaryDirectory().UTF8String) + "SF2LibInvalidDataBytes.sf2";
+  SF2Builder::minimal().writeTo(minimalPath);
+  for (const auto& noteOn : {Bytes{0x90, 200, 100}, Bytes{0x90, 0x80, 100}, Bytes{0x90, 60, 200}}) {
+    auto harness{TestEngineHarness{48000.0}};
+    XCTAssertEqual(harness.load(minimalPath, 0), IO::File::LoadResponse::ok);
+    harness.sendRaw(noteOn);
+    XCTAssertEqual(harness.engine().activeVoiceCount(), size_t(0));
+  }
+  {
+    auto harness{TestEngineHarness{48000.0}};
+    XCTAssertEqual(harness.load(minimalPath, 0), IO::File::LoadResponse::ok);
+    harness.sendRaw(Bytes{0x90, 60, 100});
+    XCTAssertGreaterThan(harness.engine().activeVoiceCount(), size_t(0));
+  }
+
+  // Bad note-off, channel pressure and pitch bend messages leave a sounding note as it was.
+  auto plain = render({}, true);
+  XCTAssertTrue(render({{0x80, 60, 0x80}, {0x90, 60, 0xFF}}, true) == plain); // note-off, and note-on as note-off
+  XCTAssertTrue(render({{0xD0, 200, 0}, {0xE0, 0x80, 0x7F}, {0xE0, 0x7F, 0xFF}}, true) == plain);
+  // The same messages with valid bytes do change it (channel pressure drives vibrato depth by default, 8.4.6).
+  XCTAssertFalse(render({{0xD0, 127, 0}}, false) == plain);
+  XCTAssertFalse(render({{0xE0, 0x7F, 0x7F}}, false) == plain);
+
+  // A program change with a bad program number does not stop the sounding note or change the preset. Only the one
+  // data byte of a program change is checked, so a padding byte above 127 does not block a valid one.
+  {
+    auto harness{TestEngineHarness{48000.0}};
+    harness.load(path, 0);
+    auto name = harness.engine().activePresetName();
+    harness.sendNoteOn(60, 100);
+    auto voiceCount = harness.engine().activeVoiceCount();
+    XCTAssertGreaterThan(voiceCount, size_t(0));
+    harness.sendRaw(Bytes{0xC0, 200, 0});
+    harness.drainWorkQueue();
+    XCTAssertEqual(harness.engine().activeVoiceCount(), voiceCount);
+    XCTAssertEqual(harness.engine().activePresetName(), name);
+
+    harness.sendRaw(Bytes{0xC0, 23, 0x80});
+    harness.drainWorkQueue();
+    XCTAssertEqual(harness.engine().activeVoiceCount(), size_t(0));
+    XCTAssertNotEqual(harness.engine().activePresetName(), name);
+  }
+}
+
 - (void)testKeyPressureWithInvalidBytesIsIgnored
 {
   // A Polyphonic Key Pressure message with a key or value byte above 127 is not valid MIDI v1. It must not change the
