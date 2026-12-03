@@ -1,13 +1,13 @@
 {
-  "originHash" : "6dd62af160ff4ba9473673fa0c3bc755b794183500f0dc5292fa2fe8f55eb968",
+  "originHash" : "8f03c0a8f8494e1ba1804bdbb814ef2f0a70246da1844a931869dfe94707dee3",
   "pins" : [
     {
       "identity" : "dspheaders",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/bradhowes/DSPHeaders",
       "state" : {
-        "revision" : "6062ce2f3b5903af7fcd99eb9a3632af6261774f",
-        "version" : "1.7.5"
+        "revision" : "f497bd53e0a28481e1daf7150804f799760713c8",
+        "version" : "1.9.0"
       }
     }
   ],
