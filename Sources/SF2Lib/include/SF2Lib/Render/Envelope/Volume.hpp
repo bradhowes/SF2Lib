@@ -35,6 +35,14 @@ public:
    */
   void configure(const State& state) noexcept { configureVolumeEnvelope(state); }
 
+  /**
+   Apply changed generator values to the sounding envelope without restarting it (see
+   `Generator::applyChangedInputs`).
+
+   @param state the state holding the generator values for the envelope definition
+   */
+  void update(const State& state) noexcept { updateVolumeEnvelope(state); }
+
   /// @returns the current envelope value.
   Value value() const noexcept { return {Generator::value()}; }
 

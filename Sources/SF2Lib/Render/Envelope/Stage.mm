@@ -54,3 +54,11 @@ Stage::setRelease(int durationInSamples) noexcept
   durationInSamples_ = std::max(durationInSamples, 1);
   increment_ = Float(-1.0) / Float(durationInSamples_);
 }
+
+void
+Stage::setRamp(Float from, Float to, int fullScaleDurationInSamples) noexcept
+{
+  auto fullScale = Float(std::max(fullScaleDurationInSamples, 1));
+  durationInSamples_ = std::max(static_cast<int>(std::floor(std::abs(to - from) * fullScale)), 1);
+  increment_ = (to - from) / Float(durationInSamples_);
+}

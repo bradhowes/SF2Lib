@@ -1847,6 +1847,192 @@ static LiveAttenuationResult renderLiveAttenuationChange(const std::string& path
   XCTAssertTrue(render({}, {bankSelect}) == plain);
 }
 
+/**
+ Write `SF2Builder::minimal()` with extra generators and modulators in its instrument zone.
+
+ @param name the file name to use in the temporary directory
+ @param gens generators to add
+ @param mods modulators to add
+ @returns the path of the file
+ */
+static std::string writeMinimalWith(const char* name, std::vector<SF2Builder::Gen> gens,
+                                    std::vector<SF2Builder::Mod> mods) {
+  auto builder = SF2Builder::minimal();
+  builder.igen.insert(builder.igen.begin(), gens.begin(), gens.end());
+  builder.ibag[1].generatorIndex += uint16_t(gens.size());
+  builder.imod.insert(builder.imod.begin(), mods.begin(), mods.end());
+  builder.ibag[1].modulatorIndex += uint16_t(mods.size());
+  auto path = std::string(NSTemporaryDirectory().UTF8String) + name;
+  builder.writeTo(path);
+  return path;
+}
+
+/// Modulator source for CC 16 (general purpose 1, which resets to 0): unipolar, positive, linear
+static constexpr uint16_t cc16Source = 0x80 | 16;
+
+/// @returns a generator amount for a signed value
+static constexpr uint16_t signedAmount(int16_t value) { return uint16_t(value); }
+
+/// CC 16 messages: the largest value, the reset value
+static const std::vector<uint8_t> cc16Max{0xB0, 16, 127};
+
+/**
+ Play key 69 of the file at `path` and send MIDI messages at given frames.
+
+ @param path the SF2 file to load
+ @param frames the length of the render
+ @param events pairs of frame and message: the message is sent once that many frames have been rendered
+ @returns the rendered samples of the left dry channel
+ */
+static std::vector<AUValue> renderKey69(const std::string& path, AVAudioFrameCount frames,
+                                        std::vector<std::pair<AVAudioFrameCount, std::vector<uint8_t>>> events) {
+  auto harness{TestEngineHarness{48000.0}};
+  harness.load(path, 0);
+  auto mixer{harness.createMixer(double(frames) / 48000.0)};
+  for (const auto& [frame, message] : events) {
+    if (frame > harness.bufferFrameIndex()) harness.renderForCount(mixer, frame - harness.bufferFrameIndex());
+    harness.sendRaw(message);
+  }
+  harness.renderToEnd(mixer);
+  const AUValue* data = harness.dryBuffer().floatChannelData[0];
+  return std::vector<AUValue>(data, data + harness.bufferFrameCount());
+}
+
+/**
+ Check that `changed` is the same as `plain` up to `frame`, and that after it their ratio (the gain change caused by a
+ live change of an envelope) moves smoothly: it changes by no more than `maxStepPerFrame` per frame. Samples near a
+ zero crossing are skipped, since there the ratio mostly reflects the few samples of delay in the low-pass filter and
+ not the gain, so each step is divided by the number of frames since the last sample compared.
+ */
+static void checkSmoothChangeAt(const std::vector<AUValue>& plain, const std::vector<AUValue>& changed, size_t frame,
+                                double maxStepPerFrame) {
+  XCTAssertTrue(std::equal(plain.begin(), plain.begin() + long(frame), changed.begin()));
+  // Up to `frame` the two are equal, so the ratio is 1.
+  double previous = 1.0;
+  size_t previousIndex = frame - 1;
+  double largestStep = 0.0;
+  size_t largestIndex = frame;
+  for (size_t index = frame; index < frame + 4'800; ++index) {
+    if (std::abs(plain[index]) < 0.1) continue;
+    double ratio = changed[index] / plain[index];
+    double step = std::abs(ratio - previous) / double(index - previousIndex);
+    if (step > largestStep) {
+      largestStep = step;
+      largestIndex = index;
+    }
+    previous = ratio;
+    previousIndex = index;
+  }
+  XCTAssertLessThan(largestStep, maxStepPerFrame, @"at frame %zu (change at %zu), plain %f", largestIndex, frame,
+                    plain[largestIndex]);
+}
+
+- (void)testCCToReleaseTimeChangesSoundingNote
+{
+  // SF2.01 9.5: modulators act in real time. A CC routed to the release time (#38) must change a note that is already
+  // sounding. The release used to be fixed when the note started.
+  auto path = writeMinimalWith("SF2LibLiveRelease.sf2", {{38, 0}}, {{cc16Source, 38, -4800, 0, 0}}); // 1 s release
+  const std::vector<uint8_t> noteOn{0x90, 69, 127};
+  const std::vector<uint8_t> noteOff{0x80, 69, 0};
+  const AVAudioFrameCount frames = 28'800;
+
+  auto plain = renderKey69(path, frames, {{0, noteOn}, {9'600, noteOff}});
+  auto before = renderKey69(path, frames, {{0, cc16Max}, {0, noteOn}, {9'600, noteOff}});
+  XCTAssertFalse(before == plain);
+
+  // While the key is down: the release has not started, so it sounds as if the CC had been sent before the note.
+  XCTAssertTrue(renderKey69(path, frames, {{0, noteOn}, {4'800, cc16Max}, {9'600, noteOff}}) == before);
+
+  // During the release: from the level already reached, then much faster than without the change.
+  auto during = renderKey69(path, frames, {{0, noteOn}, {9'600, noteOff}, {12'000, cc16Max}});
+  checkSmoothChangeAt(plain, during, 12'000, 0.01);
+  XCTAssertLessThan(rms(during, 14'400, 16'800), 0.5 * rms(plain, 14'400, 16'800));
+}
+
+- (void)testCCToSustainLevelChangesSoundingNote
+{
+  // A CC routed to the volume envelope sustain level (#37) while the note sustains must move the level there smoothly,
+  // at the decay rate, and settle at the same level as when the CC is sent before the note.
+  auto path = writeMinimalWith("SF2LibLiveSustain.sf2", {{36, signedAmount(-1200)}}, // decay 0.5 s full scale
+                               {{cc16Source, 37, 480, 0, 0}});
+  const std::vector<uint8_t> noteOn{0x90, 69, 127};
+  const AVAudioFrameCount frames = 72'000;
+
+  auto plain = renderKey69(path, frames, {{0, noteOn}});
+  auto before = renderKey69(path, frames, {{0, cc16Max}, {0, noteOn}});
+  auto during = renderKey69(path, frames, {{0, noteOn}, {28'800, cc16Max}});
+  checkSmoothChangeAt(plain, during, 28'800, 0.01);
+
+  // Settled at the level of a note started with the CC already set.
+  auto settled = rms(during, 62'400, 72'000);
+  XCTAssertLessThan(settled, 0.5 * rms(plain, 62'400, 72'000));
+  XCTAssertEqualWithAccuracy(settled, rms(before, 62'400, 72'000), 1e-3 * settled);
+}
+
+- (void)testCCToAttackTimeChangesSoundingNote
+{
+  // A CC routed to the attack time (#34) part way through the attack carries on from the level reached, at the new
+  // rate. Here it makes a 1 s attack about 16 times faster, so the note reaches full level well before 1 s.
+  auto path = writeMinimalWith("SF2LibLiveAttack.sf2", {{34, 0}}, {{cc16Source, 34, -4800, 0, 0}});
+  const std::vector<uint8_t> noteOn{0x90, 69, 127};
+  const AVAudioFrameCount frames = 48'000;
+
+  auto plain = renderKey69(path, frames, {{0, noteOn}});
+  auto before = renderKey69(path, frames, {{0, cc16Max}, {0, noteOn}});
+  auto during = renderKey69(path, frames, {{0, noteOn}, {12'000, cc16Max}});
+  checkSmoothChangeAt(plain, during, 12'000, 0.01);
+
+  // Full level by half a second, like the note with the fast attack from the start; the plain note is still rising.
+  auto full = rms(before, 24'000, 26'400);
+  XCTAssertEqualWithAccuracy(rms(during, 24'000, 26'400), full, 1e-3 * full);
+  XCTAssertLessThan(rms(plain, 24'000, 26'400), 0.75 * full);
+}
+
+- (void)testCCToKeyScalingOfDecayChangesSoundingNote
+{
+  // A CC routed to the key number scaling of the volume envelope decay (#40) part way through the decay. Key 69 is 9
+  // keys above 60, so at full CC the scaling of 198 timecents per key shortens the decay by about 1800 timecents, to
+  // about a third. The decay carries on from where it was, and reaches the sustain level when a note started with the
+  // CC set does.
+  auto path = writeMinimalWith("SF2LibLiveKeyScaling.sf2",
+                               {{36, 0}, {37, 480}}, // 1 s full-scale decay to 480 cB
+                               {{cc16Source, 40, 200, 0, 0}});
+  const std::vector<uint8_t> noteOn{0x90, 69, 127};
+  const AVAudioFrameCount frames = 24'000;
+
+  auto plain = renderKey69(path, frames, {{0, noteOn}});
+  auto before = renderKey69(path, frames, {{0, cc16Max}, {0, noteOn}});
+  XCTAssertFalse(before == plain);
+
+  auto during = renderKey69(path, frames, {{0, noteOn}, {4'800, cc16Max}});
+  checkSmoothChangeAt(plain, during, 4'800, 0.01);
+
+  // By 0.25 s both notes with the faster decay sustain at the same level; the plain note is still decaying.
+  auto sustained = rms(before, 12'000, 13'440);
+  XCTAssertEqualWithAccuracy(rms(during, 12'000, 13'440), sustained, 1e-3 * sustained);
+  XCTAssertGreaterThan(rms(plain, 12'000, 13'440), 1.1 * sustained);
+}
+
+- (void)testCCToVibratoFrequencyChangesSoundingNote
+{
+  // A CC routed to the vibrato LFO frequency (#24). Sent while the LFO is still in its delay (#23), the note must sound
+  // as if the CC had been sent before it. Sent once the LFO runs, it changes the vibrato from then on.
+  auto path = writeMinimalWith("SF2LibLiveVibrato.sf2",
+                               {{6, 100}, {23, signedAmount(-1200)}}, // 100 cents of vibrato after 0.5 s
+                               {{cc16Source, 24, 2400, 0, 0}});
+  const std::vector<uint8_t> noteOn{0x90, 69, 127};
+  const AVAudioFrameCount frames = 48'000;
+
+  auto plain = renderKey69(path, frames, {{0, noteOn}});
+  auto before = renderKey69(path, frames, {{0, cc16Max}, {0, noteOn}});
+  XCTAssertFalse(before == plain);
+  XCTAssertTrue(renderKey69(path, frames, {{0, noteOn}, {4'800, cc16Max}}) == before);
+
+  auto running = renderKey69(path, frames, {{0, noteOn}, {36'000, cc16Max}});
+  XCTAssertTrue(std::equal(plain.begin(), plain.begin() + 36'000, running.begin()));
+  XCTAssertFalse(std::equal(plain.begin() + 36'000, plain.end(), running.begin() + 36'000));
+}
+
 - (void)testKeyPressureFollowsPlayedKeyWithForcedKey
 {
   // Polyphonic Key Pressure is addressed to the key that was played. With forcedMIDIKey (8.1.2 #46) the voice's DSP key

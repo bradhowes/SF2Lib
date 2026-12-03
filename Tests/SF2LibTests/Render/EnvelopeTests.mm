@@ -576,4 +576,301 @@ gen.noteReleased();
   }
 }
 
+/// Make a key 60 state (no key number scaling) whose volume envelope stages all last 1 second, with full sustain.
+static State::State makeOneSecondStagesState(EnvelopeTests* self) {
+  using Index = State::State::Index;
+  auto state = self.contexts->context2.makeState(0, 60, 32);
+  for (auto index : {Index::delayVolumeEnvelope, Index::attackVolumeEnvelope, Index::holdVolumeEnvelope,
+                     Index::decayVolumeEnvelope, Index::releaseVolumeEnvelope, Index::sustainVolumeEnvelope}) {
+    self.sst.setValue(state, index, 0);
+  }
+  return state;
+}
+
+/// Accuracy for an envelope level reached by summing per-sample increments. `Float` is 32-bit, so tens of thousands of
+/// additions drift by a few 1e-4 (this is so for the stages set up at note-on too).
+static constexpr double summedLevelAccuracy = 1e-3;
+
+/// @returns the number of samples for a time in timecents, as the envelope works it out
+static int samplesFor(const State::State& state, Float timecents) {
+  return int(std::round(state.sampleRate() * DSP::centsToSeconds(timecents)));
+}
+
+- (void)testUpdateWithUnchangedValuesDoesNothing {
+  // `Voice::channelStateChanged` updates every envelope on every meaningful MIDI change. With no change to the
+  // envelope's generators, nothing about the envelope may change.
+  auto state = makeOneSecondStagesState(self);
+  auto gen = Volume();
+  gen.configure(state);
+  for (int index = 0; index < 70'000; ++index) gen.getNextValue();
+  XCTAssertEqual(StageIndex::attack, gen.activeIndex());
+  auto counter = gen.counter();
+  auto increment = gen.stage(StageIndex::attack).increment();
+  gen.update(state);
+  XCTAssertEqual(StageIndex::attack, gen.activeIndex());
+  XCTAssertEqual(counter, gen.counter());
+  XCTAssertEqual(increment, gen.stage(StageIndex::attack).increment());
+}
+
+- (void)testUpdateDuringDelayAndHoldCountsTimeAlreadySpent {
+  using Index = State::State::Index;
+  auto state = makeOneSecondStagesState(self);
+  auto gen = Volume();
+  gen.configure(state);
+  auto oneSecond = samplesFor(state, 0);
+
+  // Delay: 1000 samples in, shortened to 0.5 s.
+  for (int index = 0; index < 1000; ++index) gen.getNextValue();
+  XCTAssertEqual(StageIndex::delay, gen.activeIndex());
+  self.sst.setValue(state, Index::delayVolumeEnvelope, -1200);
+  gen.update(state);
+  XCTAssertEqual(StageIndex::delay, gen.activeIndex());
+  XCTAssertEqual(samplesFor(state, -1200) - 1000, gen.counter());
+
+  // Shortened to less than the time already spent: the attack starts on the next sample, from 0.
+  self.sst.setValue(state, Index::delayVolumeEnvelope, -32'768);
+  gen.update(state);
+  XCTAssertEqual(0, gen.counter());
+  gen.getNextValue();
+  XCTAssertEqual(StageIndex::attack, gen.activeIndex());
+
+  // Hold: 1000 samples in, lengthened to 2 s.
+  while (gen.activeIndex() != StageIndex::hold) gen.getNextValue();
+  for (int index = 0; index < 1000; ++index) gen.getNextValue();
+  XCTAssertEqual(oneSecond - 1000, gen.counter());
+  self.sst.setValue(state, Index::holdVolumeEnvelope, 1200);
+  gen.update(state);
+  XCTAssertEqual(StageIndex::hold, gen.activeIndex());
+  XCTAssertEqual(samplesFor(state, 1200) - 1000, gen.counter());
+  XCTAssertEqualWithAccuracy(1.0, gen.value().val, self.epsilon);
+}
+
+- (void)testUpdateDuringAttackKeepsProgress {
+  using Index = State::State::Index;
+  auto state = makeOneSecondStagesState(self);
+  self.sst.setValue(state, Index::delayVolumeEnvelope, -32'768);
+  auto gen = Volume();
+  gen.configure(state);
+  auto oneSecond = samplesFor(state, 0);
+
+  // A quarter of the way through a 1 s attack, make it 4 s long: the remaining 3/4 take 3 s.
+  for (int index = 0; index < oneSecond / 4; ++index) gen.getNextValue();
+  XCTAssertEqual(StageIndex::attack, gen.activeIndex());
+  auto progress = gen.attackAmplitude();
+  XCTAssertEqualWithAccuracy(0.25, progress, 1e-3);
+  self.sst.setValue(state, Index::attackVolumeEnvelope, 2400);
+  gen.update(state);
+  XCTAssertEqual(StageIndex::attack, gen.activeIndex());
+  XCTAssertEqual(progress, gen.attackAmplitude());
+  auto fourSeconds = samplesFor(state, 2400);
+  XCTAssertEqual(int(std::ceil((1.0 - progress) * fourSeconds)), gen.counter());
+  gen.getNextValue();
+  XCTAssertEqualWithAccuracy(progress + 1.0 / fourSeconds, gen.attackAmplitude(), 1e-6);
+
+  // The attack still ends at full scale.
+  while (gen.activeIndex() == StageIndex::attack) gen.getNextValue();
+  XCTAssertEqual(StageIndex::hold, gen.activeIndex());
+  XCTAssertEqualWithAccuracy(1.0, gen.value().val, summedLevelAccuracy);
+}
+
+- (void)testUpdateOfSustainLevelRampsFromCurrentValue {
+  using Index = State::State::Index;
+  auto state = makeOneSecondStagesState(self);
+  for (auto index : {Index::delayVolumeEnvelope, Index::attackVolumeEnvelope, Index::holdVolumeEnvelope}) {
+    self.sst.setValue(state, index, -32'768);
+  }
+  self.sst.setValue(state, Index::sustainVolumeEnvelope, 480); // half way to the noise floor
+  auto gen = Volume();
+  gen.configure(state);
+  while (gen.activeIndex() != StageIndex::sustain) gen.getNextValue();
+  auto first = centibelsToVolumeEnvelope(480);
+  XCTAssertEqualWithAccuracy(first, gen.value().val, summedLevelAccuracy);
+
+  // Lower the sustain level while sustaining: back into the decay stage, from the current value, at the decay rate.
+  auto current = gen.value().val;
+  self.sst.setValue(state, Index::sustainVolumeEnvelope, 720);
+  gen.update(state);
+  XCTAssertEqual(StageIndex::decay, gen.activeIndex());
+  XCTAssertEqual(current, gen.value().val);
+  auto second = centibelsToVolumeEnvelope(720);
+  auto oneSecond = samplesFor(state, 0);
+  XCTAssertEqual(int(std::floor((current - second) * oneSecond)), gen.counter());
+  auto before = gen.value().val;
+  auto after = gen.getNextValue().val;
+  XCTAssertLessThan(after, before);
+  XCTAssertEqualWithAccuracy(before - after, 1.0 / oneSecond, 1e-6);
+  while (gen.activeIndex() == StageIndex::decay) gen.getNextValue();
+  XCTAssertEqual(StageIndex::sustain, gen.activeIndex());
+  XCTAssertEqualWithAccuracy(second, gen.value().val, summedLevelAccuracy);
+
+  // Raise it again: the envelope rises to it at the same rate.
+  self.sst.setValue(state, Index::sustainVolumeEnvelope, 240);
+  gen.update(state);
+  XCTAssertEqual(StageIndex::decay, gen.activeIndex());
+  before = gen.value().val;
+  after = gen.getNextValue().val;
+  XCTAssertEqualWithAccuracy(after - before, 1.0 / oneSecond, 1e-6);
+  while (gen.activeIndex() == StageIndex::decay) gen.getNextValue();
+  XCTAssertEqualWithAccuracy(centibelsToVolumeEnvelope(240), gen.value().val, summedLevelAccuracy);
+}
+
+- (void)testUpdateDuringReleaseChangesRateButNotAbortedRelease {
+  using Index = State::State::Index;
+  auto state = makeOneSecondStagesState(self);
+  for (auto index : {Index::delayVolumeEnvelope, Index::attackVolumeEnvelope, Index::holdVolumeEnvelope}) {
+    self.sst.setValue(state, index, -32'768);
+  }
+  auto gen = Volume();
+  gen.configure(state);
+  for (int index = 0; index < 100; ++index) gen.getNextValue();
+  gen.noteReleased();
+  for (int index = 0; index < 1000; ++index) gen.getNextValue();
+  auto oneSecond = samplesFor(state, 0);
+
+  // Make the release 4 times faster. The value carries on from where it was.
+  self.sst.setValue(state, Index::releaseVolumeEnvelope, -2400);
+  gen.update(state);
+  XCTAssertEqual(StageIndex::release, gen.activeIndex());
+  auto quarterSecond = samplesFor(state, -2400);
+  XCTAssertEqual(quarterSecond, gen.counter());
+  auto before = gen.value().val;
+  XCTAssertEqualWithAccuracy(1.0 - 1000.0 / oneSecond, before, summedLevelAccuracy);
+  auto after = gen.getNextValue().val;
+  XCTAssertEqualWithAccuracy(before - after, 1.0 / quarterSecond, 1e-6);
+
+  // An aborted note keeps its short release whatever the release generator says.
+  gen.noteAborted();
+  auto abortSamples = int(std::round(state.sampleRate() * Generator::noteAbortReleaseDuration));
+  auto counter = gen.counter();
+  XCTAssertEqual(abortSamples, counter);
+  self.sst.setValue(state, Index::releaseVolumeEnvelope, 2400);
+  gen.update(state);
+  XCTAssertEqual(counter, gen.counter());
+  XCTAssertEqualWithAccuracy(-1.0 / abortSamples, gen.stage(StageIndex::release).increment(), 1e-9);
+}
+
+- (void)testModulationEnvelopeUpdateDuringDecay {
+  using Index = State::State::Index;
+  auto state = self.contexts->context2.makeState(0, 60, 32);
+  for (auto index : {Index::delayModulatorEnvelope, Index::attackModulatorEnvelope, Index::holdModulatorEnvelope}) {
+    self.sst.setValue(state, index, -32'768);
+  }
+  self.sst.setValue(state, Index::decayModulatorEnvelope, 0);
+  self.sst.setValue(state, Index::sustainModulatorEnvelope, 1000); // decay to 0
+  auto gen = Modulation();
+  gen.configure(state);
+  auto oneSecond = samplesFor(state, 0);
+  while (gen.activeIndex() != StageIndex::decay) gen.getNextValue();
+  for (int index = 0; index < oneSecond / 4; ++index) gen.getNextValue();
+  auto before = gen.value().val;
+
+  // Decay half as fast to a sustain level of 50%: carry on from the current value.
+  self.sst.setValue(state, Index::decayModulatorEnvelope, 1200);
+  self.sst.setValue(state, Index::sustainModulatorEnvelope, 500);
+  gen.update(state);
+  XCTAssertEqual(StageIndex::decay, gen.activeIndex());
+  XCTAssertEqual(before, gen.value().val);
+  auto twoSeconds = samplesFor(state, 1200);
+  XCTAssertEqual(int(std::floor((before - 0.5) * twoSeconds)), gen.counter());
+  auto after = gen.getNextValue().val;
+  XCTAssertEqualWithAccuracy(before - after, 1.0 / twoSeconds, 1e-6);
+  while (gen.activeIndex() == StageIndex::decay) gen.getNextValue();
+  XCTAssertEqualWithAccuracy(0.5, gen.value().val, summedLevelAccuracy);
+}
+
+/// The generators of one envelope that `checkKeyScalingUpdate` uses
+struct EnvelopeGenerators {
+  State::State::Index delay;
+  State::State::Index attack;
+  State::State::Index hold;
+  State::State::Index keyToHold;
+  State::State::Index decay;
+  State::State::Index keyToDecay;
+  State::State::Index sustain;
+};
+
+/**
+ Changing the key number scaling of the hold (#31, #39) or decay (#32, #40) time while the envelope is in that stage
+ changes the stage from where it is, like a change of the time itself. Key 72 is 12 keys above 60, so a scaling of 100
+ timecents per key shortens a stage by 1200 timecents, to half its length.
+ */
+template <EnvelopeGenerator T>
+static void checkKeyScalingUpdate(EnvelopeTests* self, T& gen, const EnvelopeGenerators& gens, int sustain,
+                                  Float sustainLevel) {
+  auto state = self.contexts->context2.makeState(0, 72, 32);
+  self.sst.setValue(state, gens.delay, -32'768);
+  self.sst.setValue(state, gens.attack, -32'768);
+  self.sst.setValue(state, gens.hold, 0);      // 1 s
+  self.sst.setValue(state, gens.keyToHold, 0);
+  self.sst.setValue(state, gens.decay, 0);     // 1 s full scale
+  self.sst.setValue(state, gens.keyToDecay, 0);
+  self.sst.setValue(state, gens.sustain, sustain);
+  gen.configure(state);
+  auto oneSecond = samplesFor(state, 0);
+  auto halfSecond = samplesFor(state, -1200);
+
+  // Hold: 1000 samples in, then scale by key.
+  while (gen.activeIndex() != StageIndex::hold) gen.getNextValue();
+  for (int index = 0; index < 1000; ++index) gen.getNextValue();
+  XCTAssertEqual(oneSecond - 1000, gen.counter());
+  self.sst.setValue(state, gens.keyToHold, 100);
+  gen.update(state);
+  XCTAssertEqual(StageIndex::hold, gen.activeIndex());
+  XCTAssertEqual(halfSecond - 1000, gen.counter());
+
+  // A hold of -32768 means no hold, whatever the key scaling (8.1.2 #27, #35), so the decay starts on the next sample.
+  self.sst.setValue(state, gens.hold, -32'768);
+  gen.update(state);
+  XCTAssertEqual(0, gen.counter());
+  gen.getNextValue();
+  XCTAssertEqual(StageIndex::decay, gen.activeIndex());
+
+  // Decay: 1000 samples in at 1 s full scale, then scale by key. It carries on from the current value at twice the rate.
+  for (int index = 0; index < 999; ++index) gen.getNextValue();
+  auto before = gen.value().val;
+  XCTAssertEqualWithAccuracy(1.0 - 1000.0 / oneSecond, before, summedLevelAccuracy);
+  self.sst.setValue(state, gens.keyToDecay, 100);
+  gen.update(state);
+  XCTAssertEqual(StageIndex::decay, gen.activeIndex());
+  XCTAssertEqual(before, gen.value().val);
+  XCTAssertEqual(int(std::floor((before - sustainLevel) * halfSecond)), gen.counter());
+  auto after = gen.getNextValue().val;
+  XCTAssertEqualWithAccuracy(before - after, 1.0 / halfSecond, 1e-6);
+  while (gen.activeIndex() == StageIndex::decay) gen.getNextValue();
+  XCTAssertEqual(StageIndex::sustain, gen.activeIndex());
+  XCTAssertEqualWithAccuracy(sustainLevel, gen.value().val, summedLevelAccuracy);
+
+  // Back at key 60 the scaling has no effect, so changing it there leaves a sounding envelope alone.
+  auto key60 = self.contexts->context2.makeState(0, 60, 32);
+  for (auto index : {gens.delay, gens.attack, gens.hold, gens.decay}) self.sst.setValue(key60, index, 0);
+  gen.configure(key60);
+  for (int index = 0; index < 1000; ++index) gen.getNextValue();
+  auto counter = gen.counter();
+  auto stage = gen.activeIndex();
+  self.sst.setValue(key60, gens.keyToHold, 100);
+  self.sst.setValue(key60, gens.keyToDecay, 100);
+  gen.update(key60);
+  XCTAssertEqual(stage, gen.activeIndex());
+  XCTAssertEqual(counter, gen.counter());
+}
+
+- (void)testVolumeEnvelopeUpdateOfKeyScaling {
+  using Index = State::State::Index;
+  auto gen = Volume();
+  checkKeyScalingUpdate(self, gen, {Index::delayVolumeEnvelope, Index::attackVolumeEnvelope, Index::holdVolumeEnvelope,
+                                    Index::midiKeyToVolumeEnvelopeHold, Index::decayVolumeEnvelope,
+                                    Index::midiKeyToVolumeEnvelopeDecay, Index::sustainVolumeEnvelope},
+                        480, centibelsToVolumeEnvelope(480));
+}
+
+- (void)testModulationEnvelopeUpdateOfKeyScaling {
+  using Index = State::State::Index;
+  auto gen = Modulation();
+  checkKeyScalingUpdate(self, gen, {Index::delayModulatorEnvelope, Index::attackModulatorEnvelope,
+                                    Index::holdModulatorEnvelope, Index::midiKeyToModulatorEnvelopeHold,
+                                    Index::decayModulatorEnvelope, Index::midiKeyToModulatorEnvelopeDecay,
+                                    Index::sustainModulatorEnvelope},
+                        500, 0.5);
+}
+
 @end

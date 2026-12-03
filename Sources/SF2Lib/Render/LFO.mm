@@ -8,6 +8,7 @@ using namespace SF2::Render;
 void
 LFO::configure(Float sampleRate, Float frequency, Float delay)
 {
-  delaySampleCount_ = static_cast<size_t>(sampleRate * delay);
+  delayDurationInSamples_ = static_cast<size_t>(sampleRate * delay);
+  delaySampleCount_ = delayDurationInSamples_;
   increment_ = frequency / sampleRate * Float(4.0);
 }

@@ -25,9 +25,16 @@ public:
    @param state the state parameters to use
    */
   void configure(Voice::State::State& state) noexcept {
-    LFO::configure(state.sampleRate(),
-                   DSP::lfoCentsToFrequency(state.modulated(Entity::Generator::Index::frequencyModulatorLFO)),
-                   DSP::lfoDelayTimecentsToSeconds(state.modulated(Entity::Generator::Index::delayModulatorLFO)));
+    LFO::configure(state, Entity::Generator::Index::frequencyModulatorLFO, Entity::Generator::Index::delayModulatorLFO);
+  }
+
+  /**
+   Apply changed frequency or delay values to the running LFO (see `LFO::update`).
+
+   @param state the state parameters to use
+   */
+  void update(const Voice::State::State& state) noexcept {
+    LFO::update(state, Entity::Generator::Index::frequencyModulatorLFO, Entity::Generator::Index::delayModulatorLFO);
   }
 
   /**

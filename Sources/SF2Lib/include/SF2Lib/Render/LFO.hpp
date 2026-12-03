@@ -92,9 +92,63 @@ protected:
 
   void configure(Float sampleRate, Float frequency, Float delay);
 
+  /**
+   Configure the LFO from the modulated values of its frequency and delay generators.
+
+   @param state the voice state to read
+   @param frequency the frequency generator (cents)
+   @param delay the delay generator (timecents)
+   */
+  void configure(const Voice::State::State& state, Entity::Generator::Index frequency,
+                 Entity::Generator::Index delay) noexcept {
+    frequencyCents_ = state.modulated(frequency);
+    delayTimecents_ = state.modulated(delay);
+    configure(state.sampleRate(), DSP::lfoCentsToFrequency(frequencyCents_),
+              DSP::lfoDelayTimecentsToSeconds(delayTimecents_));
+  }
+
+  /**
+   Apply changed frequency and delay generator values to a running LFO (SF2.01 9.5: modulators act in real time).
+   Does nothing if they are unchanged. A new frequency keeps the current phase and direction, so the waveform does not
+   jump. A new delay only matters while the LFO is still delayed: the time already spent counts against it. Once the
+   LFO runs, it is not paused again.
+
+   @param state the voice state to read
+   @param frequency the frequency generator (cents)
+   @param delay the delay generator (timecents)
+   */
+  void update(const Voice::State::State& state, Entity::Generator::Index frequency,
+              Entity::Generator::Index delay) noexcept {
+    auto frequencyCents = state.modulated(frequency);
+    auto delayTimecents = state.modulated(delay);
+    if (frequencyCents == frequencyCents_ && delayTimecents == delayTimecents_) return;
+    frequencyCents_ = frequencyCents;
+    delayTimecents_ = delayTimecents;
+
+    auto magnitude = DSP::lfoCentsToFrequency(frequencyCents) / state.sampleRate() * Float(4.0);
+    increment_ = increment_ < 0_F ? -magnitude : magnitude;
+    if (delaySampleCount_ > 0) {
+      // Still delayed: keep the samples already spent waiting, and wait out whatever is left of the new delay.
+      auto elapsed = delayDurationInSamples_ - delaySampleCount_;
+      auto newDuration = static_cast<size_t>(state.sampleRate() * DSP::lfoDelayTimecentsToSeconds(delayTimecents));
+      delaySampleCount_ = newDuration > elapsed ? newDuration - elapsed : 0;
+      delayDurationInSamples_ = newDuration;
+    }
+  }
+
   Float counter_{0_F};
   Float increment_{0_F};
+
+  /// Samples of delay still to wait out. Set to `delayDurationInSamples_` by `configure`, counted down by `increment`;
+  /// the LFO oscillates once it reaches 0.
   size_t delaySampleCount_{0};
+
+  /// The full length of the delay in samples. It does not count down: `update` uses it, minus `delaySampleCount_`, to
+  /// find how much of the delay has already passed.
+  size_t delayDurationInSamples_{0};
+  /// The generator values last applied by `configure` or `update`
+  Float frequencyCents_{0_F};
+  Float delayTimecents_{0_F};
 
   const os_log_t log_;
 };

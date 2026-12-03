@@ -441,8 +441,20 @@ public:
   /// @returns `State` instance for the voice.
   State::State& state() noexcept { return state_; }
 
-  /// Notification to recalculate the mods for the voice due to a change in MIDI state.
-  void channelStateChanged(const MIDI::ChannelState& channelState) noexcept { state_.updateStateMods(channelState); }
+  /**
+   Notification to recalculate the mods for the voice due to a change in MIDI state. Most generator values are read
+   each render slice (see `sliceControls`), but the envelopes and LFOs set themselves up from theirs when the voice
+   starts, so they are given the new values too. Each does nothing if its values did not change.
+
+   @param channelState the MIDI channel state after the change
+   */
+  void channelStateChanged(const MIDI::ChannelState& channelState) noexcept {
+    state_.updateStateMods(channelState);
+    volumeEnvelope_.update(state_);
+    modulatorEnvelope_.update(state_);
+    modulatorLFO_.update(state_);
+    vibratoLFO_.update(state_);
+  }
 
   /// Flag the voice as being affected by the sostenuto pedal.
   void useSostenuto() noexcept { sostenutoActive_ = true; }

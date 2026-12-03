@@ -914,3 +914,38 @@ The unit coverage of individual classes is good: Bounds, envelopes, LFO, modulat
   - Program change 200 neither stops the sounding note nor changes the preset. `C0 17 80` (a padding byte above 127) still changes it.
   - With the check disabled, every one of these assertions except the valid-byte controls fails.
 - **Left over:** zone key and velocity ranges from the file are bytes (0-255) and are not limited to 0-127. With MIDI input now limited to 0-127, the extra range is unreachable, so this was left alone.
+
+**Follow-up (2026-12-03): envelope and LFO generators follow MIDI on sounding notes (gap 1 of the ChannelState audit). `make test-macOS`: 452 tests, 0 failures.**
+- Before, the envelopes and LFOs set themselves up from their generators in `Voice::start` and never looked again. So a modulator from a MIDI source on an envelope time or sustain level (e.g. CC 72 release, CC 73 attack), or on an LFO frequency or delay, only affected notes started after the change, although SF2.01 9.5 describes modulators as acting in real time. The default modulators (8.4) do not use these generators, so stock behaviour did not change.
+- `Voice::channelStateChanged` now also calls `update(state)` on both envelopes and both LFOs after `updateStateMods`. Each keeps the generator values it last applied and returns at once if they are unchanged. So the extra work (a few `pow` calls) only happens when a value it uses actually changed, and existing output is unchanged: no hard-coded sample values moved.
+- Envelopes (`Generator::applyChangedInputs`): the stage setup was split into `volumeEnvelopeInputs` / `modulationEnvelopeInputs` (the modulated values) and `applyInputs` (the stages), which note-on and updates share. Stages not reached yet just take the new values. The current stage is adjusted from where it is, so the output never steps:
+  - delay and hold: the time already spent counts against the new duration;
+  - attack: keeps its progress and finishes at the new rate;
+  - decay: carries on from the current value toward the new sustain level at the new decay rate (new `Stage::setRamp`);
+  - sustain: a new sustain level is reached by going back into the decay stage, ramping at the decay rate (up or down);
+  - release: carries on from the current value at the new rate. After `noteAborted` (exclusive class, voice shedding) the short release is kept.
+- LFOs (`LFO::update`): a new frequency keeps the current phase and direction. A new delay only applies while the LFO is still delayed, counting the time already spent; a running LFO is not paused again.
+- Real time: no allocation, locks or logging; only arithmetic on the voice's own state.
+- New tests:
+  - End to end (`EngineTests`, each with an `SF2Builder` zone that routes CC 16 to one generator):
+    - `testCCToReleaseTimeChangesSoundingNote`: CC sent while the key is down sounds exactly as if sent before the note. Sent during the release, it is smooth and then faster.
+    - `testCCToSustainLevelChangesSoundingNote`: a smooth move that settles (within 0.1%) at the level of a note started with the CC set.
+    - `testCCToAttackTimeChangesSoundingNote`: smooth, then reaches full level when a note started with the fast attack does.
+    - `testCCToVibratoFrequencyChangesSoundingNote`: sent during the LFO delay, identical to sending it before the note. Sent while the LFO runs, the output is unchanged up to the CC and changed after it.
+    - "Smooth" (`checkSmoothChangeAt`) means: identical to the unchanged note up to the change, and the gain ratio between the two then changes by less than 1% per frame. Samples near zero crossings are skipped, where the ratio reflects the filter's delay and not the gain.
+  - Unit: `EnvelopeTests` (unchanged values are a no-op; delay and hold; attack; sustain up and down; release, and the aborted release; modulation envelope decay) and `LFOTests` (phase and direction kept; delay counting, and no pause once running).
+  - Checked by breaking the code: without the voice updates, every new end-to-end test fails. With a naive fix that restarts the volume envelope on each change, the smoothness checks fail, and so do many existing rendering tests.
+- **Left over:**
+  - Live AU parameter changes (`Engine::notifyParameterChanged_RT`) still do not reach the envelopes and LFOs of sounding notes. The same `update` calls would cover them if that is wanted.
+  - Envelope levels reached by summing per-sample increments drift by up to about 7e-4 in 32-bit `Float` (e.g. a decay to a sustain level of 0.5 ends at 0.49932), and a 1 s attack ends at about 0.99983 rather than 1. This was already the case at note-on. The new tests allow 1e-3 for it. Setting the value exactly at the end of a ramp stage would remove it, at the cost of changing the rendering tests.
+  - Changing the key number scaling generators (#31, #32, #39, #40) or their modulators now works too, through the same inputs. That has no specific test.
+
+**Follow-up (2026-12-03): tests for live key number scaling of envelope hold and decay. `make test-macOS`: 455 tests, 0 failures.**
+- Covers the "no specific test" item left over above. No code change.
+- New tests:
+  - `EnvelopeTests/testVolumeEnvelopeUpdateOfKeyScaling` (#39, #40) and `testModulationEnvelopeUpdateOfKeyScaling` (#31, #32), sharing `checkKeyScalingUpdate`. At key 72 a scaling of 100 timecents per key halves a stage. Checked for each envelope:
+    - in the hold stage, the time already spent counts against the shorter hold;
+    - a hold of -32768 still means no hold with key scaling set (8.1.2 #27, #35);
+    - in the decay stage, it continues from the current value at twice the rate and settles at the sustain level;
+    - at key 60, where the scaling has no effect, changing it leaves the envelope untouched.
+  - `EngineTests/testCCToKeyScalingOfDecayChangesSoundingNote` (end to end): CC 16 -> #40 sent part way through the decay of key 69. It is smooth (`checkSmoothChangeAt`), and by 0.25 s the note sustains at the level of a note started with the CC set (within 0.1%), while the plain note is still decaying. Fails without the volume envelope update in `Voice::channelStateChanged`.

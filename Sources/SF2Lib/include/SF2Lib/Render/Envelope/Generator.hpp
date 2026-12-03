@@ -306,7 +306,59 @@ protected:
 
   void configureModulationEnvelope(const State& state) noexcept;
 
+  /// Apply changed volume envelope generator values to a sounding envelope. See `applyChangedInputs`.
+  void updateVolumeEnvelope(const State& state) noexcept {
+    applyChangedInputs(volumeEnvelopeInputs(state), state.sampleRate());
+  }
+
+  /// Apply changed modulation envelope generator values to a sounding envelope. See `applyChangedInputs`.
+  void updateModulationEnvelope(const State& state) noexcept {
+    applyChangedInputs(modulationEnvelopeInputs(state), state.sampleRate());
+  }
+
 private:
+
+  /**
+   The modulated generator values that define the stages. They are kept so that a change in the generator values of
+   a sounding voice (from a modulator driven by MIDI) is applied only when it affects the envelope.
+   */
+  struct Inputs {
+    /// Normalized sustain level (see `centibelsToVolumeEnvelope` for the volume envelope)
+    Float sustainLevel;
+    Float delayTimecents;
+    Float attackTimecents;
+    Float holdTimecents;
+    /// Key number scaling of the hold time (#31, #39), kept apart for the -32768 "no hold" convention
+    Float holdKeyAdjustmentTimecents;
+    /// Decay time including its key number scaling (#32, #40)
+    Float decayTimecents;
+    Float releaseTimecents;
+
+    bool operator==(const Inputs&) const noexcept = default;
+  };
+
+  static Inputs volumeEnvelopeInputs(const State& state) noexcept;
+  static Inputs modulationEnvelopeInputs(const State& state) noexcept;
+
+  /// Set up the stages from the given values. Does not change the current stage, counter or value.
+  void applyInputs(const Inputs& inputs, Float sampleRate) noexcept;
+
+  /**
+   Apply new generator values to the envelope while it runs, without restarting it or making its value jump. Does
+   nothing if the values are unchanged or the envelope is idle. Stages not yet reached just use the new values. For the
+   current stage:
+
+   - delay, hold: the time already spent counts against the new duration
+   - attack: continues from the current progress at the new rate
+   - decay: continues from the current value toward the new sustain level at the new decay rate
+   - sustain: if the sustain level changed, ramps to the new level at the decay rate
+   - release: continues from the current value at the new rate, unless the note was aborted (see `noteAborted`)
+
+   @param inputs the new generator values
+   @param sampleRate the sample rate in use
+   */
+  void applyChangedInputs(const Inputs& inputs, Float sampleRate) noexcept;
+
   /**
    Enter a new stage.
 
@@ -348,7 +400,12 @@ private:
   Float value_{0_F};
   Float attackProgress_{0_F};
   Float sustainLevel_{0_F};
+  /// Samples for a full-scale decay (1.0 to 0.0), the decay rate used by `applyChangedInputs`
+  int decayFullScaleDurationInSamples_{0};
   int noteAbortReleaseDurationInSamples_{0};
+  Inputs inputs_{};
+  /// True after `noteAborted`, so that `applyChangedInputs` keeps the short release
+  bool aborted_{false};
   bool convexAttack_{false};
   const os_log_t log_;
 
