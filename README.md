@@ -36,6 +36,9 @@ this library to a mixer to generate the final output.
 
 # Code
 
+API documentation generated from the headers with DocC is available at
+[bradhowes.github.io/SF2Lib](https://bradhowes.github.io/SF2Lib/). Run `make docs` to build it locally into `.docs/`.
+
 Here is a rough description of the top-level folders in SF2Lib:
 
 * [Engine](Sources/Engine) -- a collection of C++ wrappers that use Swift/C++ bridging annotations to allow for

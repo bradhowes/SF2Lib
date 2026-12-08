@@ -22,3 +22,5 @@ coverage_macOS.txt
 percentage_iOS.txt
 percentage_macOS.txt
 /.fuzz/
+/.docs/
+/.docs-symbols/

@@ -93,7 +93,13 @@ fuzz: fuzz-build
 	$(FUZZ_OUT)/sf2-file-fuzzer -max_total_time=$(FUZZ_TIME) -max_len=65536 -artifact_prefix=$(FUZZ_OUT)/ \
 		$(FUZZ_OUT)/corpus
 
-.PHONY: report test-iOS test-macOS coverage-iOS coverage-macOS coverage-iOS percentage-macOS percentage-iOS fuzz fuzz-build
+# DocC documentation for the C++ API (see Docs/build-docs.sh). Output goes to .docs/ and is published to GitHub Pages
+# by .github/workflows/Docs.yml.
+docs:
+	Docs/build-docs.sh
+
+.PHONY: report test-iOS test-macOS coverage-iOS coverage-macOS coverage-iOS percentage-macOS percentage-iOS fuzz fuzz-build \
+	docs
 
 clean:
 	-rm -rf $(PWD)/.DerivedData-macOS $(PWD)/.DerivedData-iOS coverage*.txt percentage*.txt
