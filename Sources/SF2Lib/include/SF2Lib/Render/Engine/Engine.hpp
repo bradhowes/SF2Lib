@@ -31,22 +31,25 @@ namespace SF2::Render::Engine {
 
 /**
  Engine that generates audio from SF2 files due to incoming MIDI signals. Maintains a collection of voices created at
- construction time. A Voice generates samples based on the configuration it is given from a Preset.
+ construction time. A Voice generates samples based on the configuration it is given from Preset and Instrument definitions
+ found in the SF2 file.
 
- Note that a major design goal is to keep from allocating any memory while a render thread is running and generating
- samples. This also implies that all communications with the engine while rendering (eg MIDI events or real-time
- parameter changes should be done with care. For the AUv3 use-case, this is handled by the `EventProcessor` base class
- and the AUv3 API. MIDI events and parameter changes are scheduled using dedicated APIs and the render thread sees them
- during a render request.
+ A major design goal is to keep from allocating any memory while a render thread is running and generating samples. This
+ implies that all communications with the engine while rendering (eg MIDI events or real-time parameter changes should be
+ done with care. For the AUv3 use-case, this is handled by the `EventProcessor` base class and the AUv3 API. MIDI events and
+ parameter changes are properly interleaved with rendiner operations so that events are processed at the appropriate time in
+ the render timeline but before rendering begins.
 
- Preset and SF2 file changes can happen in two ways: via specially-crafted SysEx MIDI messages or via the Engine API. They both
- should work without any issue -- the code assumes that the render thread is always active so it uses atomic operations to
- switch to a new preset collection and/or a new preset index. There are no locks in the code so as to not block the render thread.
+ Preset and SF2 file changes can happen in two ways: via specially-crafted SysEx MIDI messages or via the Engine API. They
+ both should work without any issue -- the code assumes that the render thread is always active so it uses atomic operations
+ to switch to a new preset collection and/or a new preset index. There are no locks in the code so as to not block the render
+ thread.
 
- The engine supports a maximum of `traits::maxVoiceCount` simultaneous voices -- these are allocated all at once in one continuous
- block of memory. Note that the engine's audio rendering routine will by default limit voices when there is the threat of delaying
- a render cycle and causing an audio glitch. This can be tuned via the `setRenderingTimeBudgetScaling` method -- give it a negative
- value to disable the budgeting and shedding of old active voices.
+ The engine supports a maximum of `traits::maxVoiceCount` simultaneous voices -- these are allocated all at once in one
+ continuous block of memory. Note that the engine's audio rendering routine will by default limit voices when there is the
+ threat of delaying a render cycle and causing an audio glitch. This can be tuned via the `setRenderingTimeBudgetScaling`
+ method -- give it a negative value to disable the budgeting and shedding of old active voices. Note that modern devices,
+ including mobile ones can easily deliver 128 voices at a 48K sample rate without any risk of missing a rendering deadline.
  */
 class Engine : public DSPHeaders::EventProcessor<Engine> {
   using super = DSPHeaders::EventProcessor<Engine>;
@@ -660,28 +663,32 @@ private:
   /// Release the voices whose key-up was postponed by a pedal that has just been lifted. Held keys keep sounding.
   void applyPedals_RT() noexcept;
 
+  /// The sample rate configured by the AUv3 framework.
   Float sampleRate_;
+  /// The shorted duration of MIDI note on/off that will be handled by the engine. Voices with durations shorter than this
+  /// will quickly ramp to 0.0 and then be released. They will not go through their full amplitude envelope.
   size_t minimumNoteDurationMilliseconds_{10};
+  /// The number of samples in ``minimumNoteDurationMilliseconds``.
   size_t minimumNoteDurationSamples_{0};
-
+  /// The state of the MIDI channel including all continuous controllers (CC), RPNs, and NRPNs.
   MIDI::ChannelState channelState_{};
+  /// Collection of live AUParameter values that override generators or engine settings.
   LiveGeneratorParameters parameters_{};
-
+  /// The tree of parameter values hosted by the AUv3 engine.
   AUParameterTree* parameterTree_;
+  /// The fixed collection of voices used by the engine.
   std::array<Voice, traits::maxVoiceCount> voices_{};
+  /// The list of active voices ordered by oldest to newest. Does not allocate memory after initialization.
   OldestVoiceCollection oldestVoiceIndices_;
-
+  /// The active preset state in use by the engine. The Engine guarantees it will only change when there are no voices using
+  /// it.
   std::atomic<PresetsState*> presetsState_{nullptr};
-
   /// Generation for the next presets state (loads can come from the work queue or from API callers)
   std::atomic<uint64_t> nextGeneration_{1};
-
   /// Generation of the presets state the render thread is using. Written only by the render thread.
   std::atomic<uint64_t> renderGeneration_{0};
-
   /// Preset index for the latest program change, read by `usePresetRequest_WQ`
   std::atomic<size_t> requestedPresetIndex_{0};
-
   /// A SysEx message copied off the render thread. Bookmarks and paths are Base64-encoded, so 8 KB is ample.
   struct SysExRequest {
     static constexpr size_t capacity = 8 * 1024;
@@ -690,34 +697,34 @@ private:
     size_t length{0};
     std::array<uint8_t, capacity> bytes{};
   };
-
   /// Preallocated SysEx slots. A request that finds them all busy is dropped.
   std::array<SysExRequest, 4> sysExRequests_{};
-
   /// Presets states that have been replaced and are waiting until the render thread no longer uses them
   std::mutex retiredMutex_;
+  /// Collection of past PresetState instances to be freed when rendering is not taking place.
   std::vector<PresetsState*> retired_;
-
+  /// Counter of the number of pending preset changes in flight. Used to coordinate work on the render thread.
   std::atomic<int> presetChangesPending_{0};
-
   /// How often the active voice count is published to the `activeVoiceCount` parameter while rendering.
   static constexpr int64_t activeVoiceCountPublishIntervalNanoseconds = 50 * NSEC_PER_MSEC;
-
   /// Active voice count written by the render thread (lock-free) and read by `publishActiveVoiceCount`.
   std::atomic<uint32_t> activeVoiceCountShared_{0};
-
   /// The last value given to the `activeVoiceCount` parameter. Only used on `activeVoiceCountQueue_`.
   uint32_t activeVoiceCountPublished_{0};
-
   /// Serial queue and timer that publish the active voice count while rendering, off the render thread.
   dispatch_queue_t activeVoiceCountQueue_;
+  /// Timer that publishes active voice count changes to the AUParameterTree for others to see.
   dispatch_source_t activeVoiceCountTimer_{nullptr};
-
+  /// Rate at which a note changes a semitone when portamento is active.
   size_t portamentoRateMillisecondsPerSemitone_{100};
-
+  /// Determines whether the engine is in polyphonic mode or monophonic mode.
   PhonicMode phonicMode_{PhonicMode::poly};
+  /// If true, multiple MIDI note on events for the same key will quickly stop older voices of the same key, thus limiting the
+  /// total number of voices in use. Otherwise, the voices will last as long as their envelopes say thay should.
   bool oneVoicePerKeyModeEnabled_{false};
+  /// If true, portamento mode is active.
   bool portamentoModeEnabled_{false};
+
   bool retriggerModeEnabled_{true};
 
   os_signpost_id_t renderSignpost_;
