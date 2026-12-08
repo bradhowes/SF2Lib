@@ -99,6 +99,7 @@ public:
   /**
    Update kernel and buffers to support the given format and channel count
 
+   @param busCount the number of output busses to render
    @param format the audio format to render
    @param maxFramesToRender the maximum number of samples we will be asked to render in one go
    */
@@ -162,11 +163,12 @@ public:
    **NOTE**: this runs on the real-time audio rendering thread.
 
    @param outputBusNumber the index of the bus being rendered
+   @param ins the input buffers (unused -- the engine generates samples without any input)
    @param outs the output buffers to write to
    @param frameCount the number of frames to render, where 1 frame is 1 sample per output buffer
    */
-  void doRendering(NSInteger outputBusNumber, DSPHeaders::BusBuffers, DSPHeaders::BusBuffers outs,
-                          AUAudioFrameCount frameCount) noexcept {
+  void doRendering(NSInteger outputBusNumber, [[maybe_unused]] DSPHeaders::BusBuffers ins, DSPHeaders::BusBuffers outs,
+                   AUAudioFrameCount frameCount) noexcept {
     // Send buffers are owned by the engine and survive the host's individual bus render calls.
     if (outputBusNumber == 0) {
       for (size_t send = 0; send < sendSamples_.size(); ++send) {

@@ -83,6 +83,7 @@ public:
    Configure the voice to begin rendering using the given settings.
 
    @param config the voice configuration to apply
+   @param channelState the MIDI channel state to use for the voice
    */
   void configure(const State::Config& config, const MIDI::ChannelState& channelState) noexcept;
 

@@ -33,7 +33,7 @@ public:
   /**
    Constructor.
 
-   NOTE: legacy API that only saves the path. Requires call to ``load()`` to do anything meaningful.
+   NOTE: legacy API that only saves the path. Requires call to ``load-()`` to do anything meaningful.
 
    @param path the file to open and load
    */
@@ -42,7 +42,7 @@ public:
   /**
    Constructor.
 
-   NOTE: legacy API that only saves the path. Requires call to ``load()`` to do anything meaningful.
+   NOTE: legacy API that only saves the path. Requires call to ``load-()`` to do anything meaningful.
 
    @param path the file to open and load
    */

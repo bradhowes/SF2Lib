@@ -44,6 +44,7 @@ protected:
    Construct new LFO. NOTE: this is only used in tests.
 
    @param sampleRate the sample rate being used
+   @param logTag the name of the LFO
    @param frequency the frequency of the LFO in cycles per second (Hz)
    @param delay the number of seconds to delay the start of the LFO
    */

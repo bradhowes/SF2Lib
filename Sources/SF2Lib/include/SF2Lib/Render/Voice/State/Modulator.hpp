@@ -63,6 +63,7 @@ public:
    Calculate the modulator's value.
 
    @param state the voice state that is used as a source of values for the modulator
+   @param channelState the MIDI channel state that is used as a source of values for the modulator
 
    @returns current value of the modulator
    */

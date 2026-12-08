@@ -92,6 +92,7 @@ public:
    Configure the state to be used by a voice for sample rendering.
 
    @param config the preset / instrument configuration to apply to the state
+   @param channelState the MIDI channel state to use for the voice
    */
   void prepareForVoice(const Config& config, const MIDI::ChannelState& channelState) noexcept;
 

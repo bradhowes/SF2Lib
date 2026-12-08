@@ -130,6 +130,7 @@ struct SWIFT_ESCAPABLE SWIFT_SELF_CONTAINED SF2Engine
 
    @param filePath the full path of the SF2 file to load
    @param presetIndex the index of the preset in the file to use
+   @param overrides collection of SF2 generator values to apply
    @returns MIDI SYSEX command as a byte sequence
    */
   static std::vector<uint8_t> createLoadFileUsePresetPayload(std::string filePath, size_t presetIndex,
@@ -158,6 +159,7 @@ struct SWIFT_ESCAPABLE SWIFT_SELF_CONTAINED SF2Engine
 
    @param bookmark the bookmark data for the URL to load
    @param presetIndex the index of the preset in the file to use
+   @param overrides collection of SF2 generator values to apply
    @returns MIDI SYSEX command as a byte sequence
    */
   static std::vector<uint8_t> createLoadBookmarkUsePresetPayload(NSData* bookmark, size_t presetIndex,
