@@ -131,7 +131,7 @@ extension Package.Dependency {
       path: "/Users/howes/src/Mine/DSPHeaders"
     ) : .package(
       url: "https://github.com/bradhowes/DSPHeaders",
-      from: "1.9.0"
+      from: "2.1.2"
     )
   }
 }
