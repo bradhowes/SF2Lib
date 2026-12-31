@@ -40,24 +40,17 @@ jobs:
         label: Coverage
         message: ${{ env.PERCENTAGE }}
         color: success
-
-  docs:
-    runs-on: xcode-27
-    steps:
-    - name: Checkout
-      uses: actions/checkout@v4
-    - name: Select Xcode
-      run: sudo xcode-select -s /Applications/Xcode_27.2.app
     - name: Build documentation
       run: make docs
     - name: Upload documentation site
-      uses: actions/upload-pages-artifact@v3
+      uses: actions/upload-pages-artifact@v5
       with:
         path: ${{ github.workspace }}/.docs/site
+        include-hidden-files: true
 
   deploy-docs:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: docs
+    needs: build
     runs-on: ubuntu-latest
     permissions:
       pages: write
