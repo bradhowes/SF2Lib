@@ -40,3 +40,35 @@ jobs:
         label: Coverage
         message: ${{ env.PERCENTAGE }}
         color: success
+
+  docs:
+    runs-on: xcode-27
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v4
+    - name: Select Xcode
+      run: sudo xcode-select -s /Applications/Xcode_27.2.app
+    - name: Build documentation
+      run: make docs
+    - name: Upload documentation site
+      uses: actions/upload-pages-artifact@v3
+      with:
+        path: ${{ github.workspace }}/.docs/site
+
+  deploy-docs:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: docs
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}documentation/sf2lib/
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    steps:
+    - name: Deploy to GitHub Pages
+      id: deployment
+      uses: actions/deploy-pages@v5

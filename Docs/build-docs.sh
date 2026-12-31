@@ -17,32 +17,32 @@
 
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-OUTPUT="${1:-${ROOT}/.docs}"
-BASE_PATH="${2:-SF2Lib}"
-SYMBOLS="${ROOT}/.docs-symbols"
-CATALOG="${ROOT}/Docs/SF2Lib.docc"
+root="$(cd "$(dirname "$0")/.." && pwd)"
+output="${1:-${root}/.docs}"
+base_path="${2:-SF2Lib}"
+symbols="${root}/.docs-symbols"
+catalog="${root}/Docs/SF2Lib.docc"
 
 # The headers include DSPHeaders, so make sure the package dependencies have been checked out.
-DSPHEADERS="${ROOT}/.build/checkouts/DSPHeaders/Sources/DSPHeaders/include"
-if [[ ! -d "${DSPHEADERS}" ]]; then
-  (cd "${ROOT}" && swift package resolve)
+dspheaders="${root}/.build/checkouts/DSPHeaders/Sources/DSPHeaders/include"
+if [[ ! -d "${dspheaders}" ]]; then
+  (cd "${root}" && swift package resolve)
 fi
 
-TARGETS=(SF2Util SF2File SF2Lib Engine)
-INCLUDES=(-I"${DSPHEADERS}")
-HEADERS=()
-for TARGET in "${TARGETS[@]}"; do
-  INCLUDES+=(-I"${ROOT}/Sources/${TARGET}/include")
-  while IFS= read -r HEADER; do
-    HEADERS+=("${HEADER}")
-  done < <(find "${ROOT}/Sources/${TARGET}/include" -name '*.hpp' -not -path '*/.~/*' | sort)
+targets=(SF2Util SF2File SF2Lib Engine)
+includes=(-I"${dspheaders}")
+headers=()
+for target in "${targets[@]}"; do
+  includes+=(-I"${root}/Sources/${target}/include")
+  while IFS= read -r header; do
+    headers+=("${header}")
+  done < <(find "${root}/Sources/${target}/include" -name '*.hpp' -not -path '*/.~/*' | sort)
 done
 
-rm -rf "${SYMBOLS}" "${OUTPUT}"
-mkdir -p "${SYMBOLS}"
+rm -rf "${symbols}" "${output}"
+mkdir -p "${symbols}"
 
-echo "-- extracting symbols from ${#HEADERS[@]} headers"
+echo "-- extracting symbols from ${#headers[@]} headers"
 xcrun clang -extract-api \
   -x objective-c++-header \
   -std=c++2b \
@@ -51,25 +51,25 @@ xcrun clang -extract-api \
   -DUSE_ACCELERATE=1 \
   -DCHECKED_VECTOR_INDEXING=0 \
   -DPLAY_AUDIO=0 \
-  "${INCLUDES[@]}" \
-  "${HEADERS[@]}" \
-  -o "${SYMBOLS}/SF2Lib.symbols.json"
+  "${includes[@]}" \
+  "${headers[@]}" \
+  -o "${symbols}/SF2Lib.symbols.json"
 
-echo "-- generating documentation in ${OUTPUT}"
-xcrun docc convert "${CATALOG}" \
-  --additional-symbol-graph-dir "${SYMBOLS}" \
+echo "-- generating documentation in ${output}"
+xcrun docc convert "${catalog}" \
+  --additional-symbol-graph-dir "${symbols}" \
   --fallback-display-name SF2Lib \
   --fallback-bundle-identifier com.braysoft.SF2Lib \
   --transform-for-static-hosting \
-  --hosting-base-path "${BASE_PATH}" \
-  --output-path "${OUTPUT}"
+  --hosting-base-path "${base_path}" \
+  --output-path "${output}"
 
 # GitHub Pages serves the repository root, so send visitors straight to the module page.
-cat > "${OUTPUT}/index.html" <<EOF
+cat >"${output}/index.html" <<EOF
 <!DOCTYPE html>
 <html>
-  <head><meta http-equiv="refresh" content="0; url=/${BASE_PATH}/documentation/sf2lib/"></head>
-  <body><a href="/${BASE_PATH}/documentation/sf2lib/">SF2Lib documentation</a></body>
+  <head><meta http-equiv="refresh" content="0; url=/${base_path}/documentation/sf2lib/"></head>
+  <body><a href="/${base_path}/documentation/sf2lib/">SF2Lib documentation</a></body>
 </html>
 EOF
 
